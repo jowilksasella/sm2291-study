@@ -1,0 +1,14 @@
+Tears of Steel — Blender Open Movie (2012)
+Attribution: (CC) Blender Foundation | mango.blender.org
+Project: https://mango.blender.org/
+Source file: https://download.blender.org/demo/movies/ToS/tears_of_steel_720p.mov
+
+License: Creative Commons Attribution 3.0 (CC BY 3.0)
+License text: https://creativecommons.org/licenses/by/3.0/
+
+Changes made for the SM2291 Assignment 2 web study (V14):
+- Re-encoded from 1280 x 534 to 640 x 268, H.264 (CRF 31, preset slow), 12 fps, audio stripped (silent scrubbing study), ~16.06 MiB.
+- Keyframe every 3 seconds (-g 36) with fast-start metadata (+faststart) for fast remote CDN delivery and instant RAM-preloaded seeking.
+- Extracted one 160 x 90 thumbnail per second (letterboxed) and packed them into
+  10 x 10 JPEG sprites: tos-thumb-01.jpg to tos-thumb-08.jpg (the last sheet holds 35).
+- Full timeline kept: 734.17 seconds (12 min 14 s). Not cut, looped or stretched.

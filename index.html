@@ -1,0 +1,1782 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SM2291 Assignment 2 — Dual-Timeline Scene Search Experiment</title>
+  <!-- Group 16 Controlled Experiment Environment (Section 2).
+       Zero external frameworks or CDN dependencies; runs completely offline via serve.cjs. -->
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #05060a; --surface: #0d0f16; --surface-2: #141724; --line: #23283b; --line-soft: #ffffff16;
+      --ink: #f3f5fa; --muted: #9aa1b8; --dim: #646b82;
+      --coarse: #3be8ff; --coarse-glow: #3be8ff55;
+      --fine: #ff5ac8; --fine-glow: #ff5ac855;
+      --ok: #46e095; --warn: #ffb84d;
+      --radius: 16px;
+      --sans: "Segoe UI Variable Display", "Segoe UI", "SF Pro Display", system-ui, sans-serif;
+      --mono: "Cascadia Mono", "SF Mono", Consolas, monospace;
+      font-family: var(--sans);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; color: var(--ink); min-height: 100vh;
+      background: radial-gradient(1200px 600px at 50% -10%, #191d36 0%, transparent 60%), var(--bg);
+    }
+    [hidden] { display: none !important; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button {
+      cursor: pointer; border: 1px solid var(--line); background: var(--surface-2);
+      border-radius: 999px; padding: 9px 18px; font-size: 13px; font-weight: 600;
+      transition: background .15s, border-color .15s, transform .12s;
+    }
+    button:hover:not(:disabled) { border-color: #444c6b; background: #1c2134; }
+    button:active:not(:disabled) { transform: scale(.97); }
+    button:disabled { opacity: .35; cursor: not-allowed; }
+    button.primary { background: linear-gradient(90deg, var(--coarse), var(--fine)); color: #05060a; border: 0; font-weight: 700; }
+    button.primary:hover:not(:disabled) { filter: brightness(1.08); }
+    button.subtle { background: transparent; border-color: var(--line); color: var(--muted); }
+    input[type="text"], input[type="number"], select, textarea {
+      padding: 8px 11px; border: 1px solid var(--line); border-radius: 9px; background: #090b12;
+    }
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--coarse); outline-offset: 2px;
+    }
+
+    /* Top bar */
+    .topbar { max-width: 1120px; margin: auto; padding: 14px 24px 0; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .brand { display: flex; align-items: center; gap: 10px; margin-right: auto; }
+    .brand-mark { width: 22px; height: 22px; border-radius: 7px; background: conic-gradient(from 200deg, var(--coarse), var(--fine), var(--coarse)); box-shadow: 0 0 16px var(--coarse-glow); }
+    .brand strong { font-size: 16px; font-weight: 700; }
+    .brand span { font: 11px var(--mono); color: var(--dim); }
+    .pill { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px; }
+    body[data-app-mode="study"] .pill.mode-pill { color: var(--fine); border-color: var(--fine); }
+    .condition-buttons { display: flex; padding: 3px; gap: 2px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
+    .condition-buttons button { border: 0; background: transparent; color: var(--muted); padding: 6px 14px; font-size: 12px; }
+    .condition-buttons button.chosen { background: var(--ink); color: #07080c; }
+    body:not([data-app-mode="free"]) .free-only { display: none !important; }
+
+    main { max-width: 1120px; margin: auto; padding: 14px 24px 36px; }
+
+    /* Cards for wizard screens (Setup, Consent, Pre-Q, Instructions, Rest, Break, Post-Q, Debrief) */
+    .card {
+      max-width: 820px; margin: 18px auto; padding: 28px 32px;
+      border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line);
+      box-shadow: 0 24px 60px -24px #000;
+    }
+    .card h1 { font-size: 24px; margin: 0 0 8px; letter-spacing: -.015em; }
+    .card h2 { font-size: 18px; margin: 18px 0 10px; color: #e2e6f5; }
+    .card p { color: var(--muted); line-height: 1.6; font-size: 14px; margin: 8px 0; }
+    .card ul { color: #cbd1e6; line-height: 1.7; font-size: 14px; padding-left: 20px; }
+    .card-actions { display: flex; gap: 12px; align-items: center; justify-content: flex-end; margin-top: 22px; flex-wrap: wrap; }
+    .card-actions .left { margin-right: auto; }
+
+    .setup-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin: 16px 0; }
+    .setup-grid label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
+    .order-preview {
+      padding: 12px 16px; border-radius: 11px; background: #090b12; border: 1px solid var(--line);
+      font-size: 13px; color: #cfd5ea; line-height: 1.6;
+    }
+    .order-preview code { font-family: var(--mono); color: var(--coarse); }
+
+    .consent-box {
+      display: flex; align-items: center; gap: 10px; margin-top: 16px; padding: 14px 16px;
+      border-radius: 12px; background: #090b12; border: 1px solid var(--line); cursor: pointer; font-size: 14px;
+    }
+    .consent-box input { width: 18px; height: 18px; accent-color: var(--coarse); cursor: pointer; }
+
+    .q-group { margin: 14px 0; padding: 14px 16px; border-radius: 12px; background: #090b12; border: 1px solid var(--line); }
+    .q-title { font-size: 14px; font-weight: 600; color: var(--ink); margin-bottom: 10px; }
+    .radio-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .radio-pill {
+      display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px;
+      border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2);
+      cursor: pointer; font-size: 13px; color: #cfd5ea;
+    }
+    .radio-pill:has(input:checked) { border-color: var(--coarse); background: #3be8ff1c; color: #fff; }
+    .radio-pill input { accent-color: var(--coarse); cursor: pointer; }
+
+    .likert-table { width: 100%; border-collapse: collapse; margin: 10px 0 16px; font-size: 13px; }
+    .likert-table th, .likert-table td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+    .likert-table th { color: var(--muted); font-weight: 600; font-size: 12px; }
+    .scale-cell { display: flex; gap: 6px; }
+    .scale-cell label {
+      width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px;
+      border: 1px solid var(--line); background: var(--surface-2); cursor: pointer; font-size: 12px; font-family: var(--mono);
+    }
+    .scale-cell label:has(input:checked) { background: var(--coarse); color: #05060a; border-color: var(--coarse); font-weight: 700; }
+    .scale-cell input { display: none; }
+
+    .script-box {
+      padding: 16px 20px; border-left: 3px solid var(--coarse); background: #090b12;
+      border-radius: 0 12px 12px 0; font-size: 15px; line-height: 1.7; color: #edf0fb; margin: 14px 0;
+    }
+    .timer-big { font: 700 44px/1.1 var(--mono); color: var(--coarse); text-align: center; margin: 18px 0; }
+    .badge-prac { display: inline-block; padding: 3px 10px; border-radius: 999px; background: #46e09522; color: var(--ok); border: 1px solid #46e09566; font-size: 11px; font-weight: 700; }
+    .badge-formal { display: inline-block; padding: 3px 10px; border-radius: 999px; background: #ff5ac822; color: var(--fine); border: 1px solid #ff5ac866; font-size: 11px; font-weight: 700; }
+
+    /* Player section */
+    .stage-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0 10px; flex-wrap: wrap; }
+    .stage-header h2 { margin: 0; font-size: 18px; }
+    .stage-meta { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
+    .player { position: relative; border-radius: var(--radius); overflow: hidden; background: #000; box-shadow: 0 28px 70px -28px #000, 0 0 0 1px var(--line-soft); }
+    .preview { position: relative; width: 100%; height: min(58vh, 520px); min-height: 360px; background: #000; overflow: hidden; }
+    #previewVideo, #committedVideo, #cueImage { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+    #cueImage { z-index: 9; }
+
+    .chip { position: absolute; z-index: 3; font-size: 11px; font-weight: 600; color: #e7eaf3; padding: 5px 10px; border-radius: 999px; background: #0a0c14b8; border: 1px solid var(--line-soft); }
+    .stage-note { left: 16px; top: 14px; display: flex; align-items: center; gap: 7px; }
+    .stage-note::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--coarse); }
+    body[data-mode="fine"] .stage-note::before { background: var(--fine); }
+    .frame-readout { right: 16px; top: 14px; font-family: var(--mono); }
+    .committed-readout { left: 16px; top: 48px; }
+    .seek-message { left: 16px; top: 48px; color: var(--fine); }
+    body[data-condition="baseline"] .seek-message { top: 82px; }
+    .load-message { position: absolute; inset: 0; z-index: 15; display: grid; place-items: center; background: var(--bg); color: var(--muted); font-size: 14px; text-align: center; padding: 20px; }
+
+    /* Blind clock policy during Study mode: hide all numeric timestamps and markers! */
+    body[data-app-mode="study"] .time-secret { visibility: hidden !important; }
+    body[data-app-mode="study"] .filmstrip figcaption { display: none !important; }
+
+    /* Overlay controls */
+    .player-controls {
+      position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; padding: 54px 22px 14px;
+      background: linear-gradient(to bottom, #05060a00, #05060ad4 42%, #05060af7);
+      opacity: 0; pointer-events: none; transition: opacity .18s ease;
+    }
+    body[data-controls-visible="true"] .player-controls { opacity: 1; pointer-events: auto; }
+    body[data-app-mode="study"][data-trial-block="true"] .player-controls { opacity: 0 !important; pointer-events: none !important; }
+    body[data-app-mode="study"][data-study-phase="armed"] .player-controls,
+    body[data-app-mode="study"][data-study-phase="active"] .player-controls { opacity: 1; pointer-events: auto; }
+    body[data-app-mode="study"] :is(.player-controls, .filmstrip figure, .rail, .fill, .needle) { transition: none; }
+
+    .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+    .toolbar-left { display: flex; align-items: center; gap: 12px; }
+    #playButton { padding: 5px 13px; font-size: 12px; background: #ffffff14; border-color: transparent; }
+    .time { font-family: var(--mono); font-size: 16px; font-weight: 600; white-space: nowrap; }
+    .duration { font-size: 12px; color: var(--muted); margin-left: 4px; }
+    .mode { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--coarse); }
+    body[data-mode="fine"] .mode { color: var(--fine); }
+    body[data-mode="idle"] .mode { color: var(--muted); }
+
+    .scrub-deck { user-select: none; -webkit-user-select: none; touch-action: none; }
+    .axis-heading { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); height: 16px; }
+    .axis-heading strong { color: #d5d9e6; }
+    .axis { position: relative; height: 24px; cursor: ew-resize; touch-action: none; }
+    .rail { position: absolute; left: 0; right: 0; top: 9px; height: 6px; border-radius: 999px; background: #ffffff26; }
+    .fill { position: absolute; left: 0; top: 9px; height: 6px; border-radius: 999px; background: linear-gradient(90deg, #1aa9c4, var(--coarse)); pointer-events: none; }
+    .needle { position: absolute; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transform: translateX(-50%); box-shadow: 0 0 0 4px var(--coarse-glow); pointer-events: none; }
+    .axis-labels { display: flex; justify-content: space-between; height: 14px; font: 10px/1.4 var(--mono); color: var(--dim); }
+    .hint-band {
+      position: absolute; top: 1px; height: 22px; border-radius: 7px;
+      border: 1.5px dashed #ffb84dd9; background: #ffb84d30;
+      box-shadow: 0 0 14px #ffb84d40; pointer-events: none;
+    }
+    .hint-legend {
+      display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px;
+      border-radius: 999px; background: #ffb84d1a; border: 1px solid #ffb84d66;
+      color: #ffd68a; font-size: 11px; font-weight: 600;
+    }
+    .hint-legend::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: #ffb84d55; border: 1px dashed #ffb84d; }
+    .local-window { position: absolute; top: 2px; height: 20px; border-radius: 6px; border: 2px solid var(--fine); background: #ff5ac826; pointer-events: none; }
+
+    .fine-zone { position: relative; margin: 8px -10px 8px; padding: 8px 10px 4px; min-height: 62px; border-radius: 12px; border: 1px dashed #ffffff26; }
+    .fine-zone.active { border: 1px solid #ff5ac8aa; background: #ff5ac814; }
+    .fine-title { display: flex; justify-content: space-between; height: 16px; font-size: 11px; color: var(--muted); }
+    .fine-zone.active .fine-title { color: var(--fine); }
+    #localAxis { cursor: default; }
+    #localAxis .fill { background: linear-gradient(90deg, #b83790, var(--fine)); }
+    #localAxis .needle { box-shadow: 0 0 0 4px var(--fine-glow); }
+    .fine-zone:not(.active) #localAxis { opacity: .42; }
+
+    .strip-heading { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+    .filmstrip { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; align-items: center; }
+    .filmstrip figure { margin: 0; min-width: 0; opacity: .72; transition: opacity .12s; }
+    .filmstrip figure.is-empty { opacity: .18; }
+    .filmstrip canvas { display: block; width: 100%; height: 58px; object-fit: cover; border-radius: 7px; border: 1px solid #ffffff26; background: #090b11; }
+    .filmstrip figcaption { font: 10px/1.5 var(--mono); color: var(--dim); text-align: center; }
+    .filmstrip figure.is-center { opacity: 1; }
+    .filmstrip figure.is-center canvas { border: 2px solid var(--coarse); box-shadow: 0 0 14px var(--coarse-glow); transform: scale(1.04); }
+    .filmstrip figure.is-center figcaption { color: var(--coarse); font-weight: 700; }
+    body[data-mode="fine"] .filmstrip figure.is-center canvas { border-color: var(--fine); box-shadow: 0 0 16px var(--fine-glow); }
+    body[data-mode="fine"] .filmstrip figure.is-center figcaption { color: var(--fine); }
+
+    /* Baseline floating small preview */
+    body[data-condition="baseline"] #previewVideo {
+      inset: auto; left: var(--preview-x, 50%); bottom: var(--preview-bottom, 150px);
+      width: 220px; height: 124px; transform: translateX(-50%); z-index: 6;
+      border: 2px solid #ffffffd9; border-radius: 10px; background: #000;
+      box-shadow: 0 10px 28px #000c, 0 0 18px var(--coarse-glow); pointer-events: none;
+    }
+    body[data-condition="baseline"][data-dragging="false"] #previewVideo { visibility: hidden; }
+
+    /* Trial overlays */
+    .trial-curtain { position: absolute; inset: 0; z-index: 12; display: grid; place-content: center; gap: 10px; text-align: center; padding: 24px; background: #05060af5; color: var(--ink); font-size: 20px; font-weight: 650; }
+    .trial-curtain p { margin: 0; color: var(--muted); font-size: 14px; font-weight: 400; }
+    .cue-banner { position: absolute; z-index: 11; left: 50%; top: 16px; transform: translateX(-50%); padding: 8px 18px; border-radius: 999px; background: #0a0c14dd; border: 1px solid var(--line-soft); font-size: 14px; font-weight: 600; white-space: nowrap; }
+    #cueCountdown { font-family: var(--mono); color: var(--fine); }
+
+    .study-footer {
+      display: flex; align-items: center; gap: 16px; margin-top: 12px; padding: 12px 16px;
+      border-radius: 14px; background: var(--surface); border: 1px solid var(--line); flex-wrap: wrap;
+    }
+    .ref-dock {
+      display: flex; align-items: center; gap: 16px; flex: 1 1 460px; min-width: 0;
+    }
+    .ref-thumb-wrap {
+      flex: 0 0 auto; width: 250px; border-radius: 10px; overflow: hidden;
+      border: 2px solid var(--warn); background: #000;
+      box-shadow: 0 0 18px #ffb84d33;
+    }
+    .ref-thumb-wrap img { display: block; width: 100%; height: auto; aspect-ratio: 854 / 356; object-fit: cover; }
+    .ref-meta { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+    .ref-tag {
+      display: inline-flex; align-items: center; gap: 6px; width: fit-content;
+      padding: 3px 10px; border-radius: 999px; background: #ffb84d22; border: 1px solid #ffb84d77;
+      color: #ffd68a; font-size: 11px; font-weight: 700; letter-spacing: .02em;
+    }
+    #studyStatus { margin: 0 auto 0 0; font-size: 13px; color: #c9cede; line-height: 1.5; }
+    .timeout-pill { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+    .timeout-pill.warn { color: var(--warn); font-weight: 700; }
+    .recovery-bar { margin-top: 12px; padding: 10px 14px; border-radius: 10px; border: 1px solid #ffb84d55; background: #ffb84d12; font-size: 12px; color: #ffd9a0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .preload-bar { margin: 12px 0 4px; padding: 10px 14px; border-radius: 10px; background: #090b12; border: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+    .preload-track { height: 6px; border-radius: 999px; background: #ffffff18; overflow: hidden; margin-top: 6px; }
+    .preload-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--coarse), var(--fine)); transition: width .15s linear; }
+    .upload-banner { margin: 12px 0; padding: 12px 16px; border-radius: 11px; border: 1px solid #46e09566; background: #46e09516; color: #b8f7d6; font-size: 13px; }
+    .upload-banner.warn { border-color: #ffb84d66; background: #ffb84d16; color: #ffe0a3; }
+    .summary-table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 14px 0; }
+    .summary-table th, .summary-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+    .summary-table th { color: var(--muted); font-weight: 600; }
+  </style>
+</head>
+<body data-condition="dual" data-mode="idle" data-dragging="false" data-controls-visible="false" data-app-mode="setup" data-study-phase="idle" data-trial-block="false">
+  <header class="topbar">
+    <div class="brand"><div class="brand-mark"></div><strong>Scene Finder Study</strong><span>SM2291 · Group 16 · v19</span></div>
+    <span class="pill mode-pill" id="appModeLabel">Setup</span>
+    <div class="condition-buttons free-only" aria-label="Free play condition">
+      <button data-condition-choice="dual" class="chosen">Two-bar</button>
+      <button data-condition-choice="baseline">Normal bar</button>
+    </div>
+    <button id="langToggleBtn" class="subtle">繁體中文</button>
+    <button id="fullscreenBtn" class="subtle">Full Screen</button>
+    <button id="toggleFreeBtn" class="subtle">Free Play</button>
+  </header>
+
+  <main>
+    <!-- 1. EXPERIMENTER SETUP SCREEN -->
+    <section class="card" id="screenSetup">
+      <h1 id="setupTitle">SM2291 Experiment Environment</h1>
+      <p id="setupDesc"><strong>Finding a Scene You Remember:</strong> Two-Bar Scrubbing vs. Normal Video Bar (2 × 2 within-subjects design, 32 verified scenes from <em>Tears of Steel</em>, 150 s fuzzy remembered-area cue).</p>
+      <div class="setup-grid">
+        <label><span id="lblPid">Participant ID (e.g., P01–P08, PILOT1)</span>
+          <input id="setupPid" type="text" value="P01" maxlength="32" autocomplete="off">
+        </label>
+        <label><span id="lblOrder">Counterbalancing Order (1–8)</span>
+          <select id="setupOrder">
+            <option value="auto">Auto from Participant ID</option>
+            <option value="1">Order 1: Normal+X → Two-bar+Y (Short→Long)</option>
+            <option value="2">Order 2: Normal+X → Two-bar+Y (Long→Short)</option>
+            <option value="3">Order 3: Two-bar+X → Normal+Y (Short→Long)</option>
+            <option value="4">Order 4: Two-bar+X → Normal+Y (Long→Short)</option>
+            <option value="5">Order 5: Normal+Y → Two-bar+X (Short→Long)</option>
+            <option value="6">Order 6: Normal+Y → Two-bar+X (Long→Short)</option>
+            <option value="7">Order 7: Two-bar+Y → Normal+X (Short→Long)</option>
+            <option value="8">Order 8: Two-bar+Y → Normal+X (Long→Short)</option>
+          </select>
+        </label>
+        <label><span id="lblPreset">Session Preset</span>
+          <select id="setupPreset">
+            <option value="rec14" selected>Recommended Study — 7+7 = 14 trials (1 practice + 3×2 formal/half, ~3.5–4 min)</option>
+            <option value="light10">Ultra-Light Study — 5+5 = 10 trials (1 practice + 2×2 formal/half, ~3 min)</option>
+            <option value="rec16">Standard 16-trial Study (2 practice + 3×2 formal/half = 16 trials, ~5 min)</option>
+            <option value="full">Full Section 1 Study (4 practice + 6×2 formal/half = 32 trials, ~12 min)</option>
+            <option value="smoke">Quick Smoke Test (1 practice + 1×2 formal/half = 6 trials, 3s break)</option>
+          </select>
+        </label>
+      </div>
+      <div class="order-preview" id="orderPreview">Loading counterbalancing preview…</div>
+      <div class="recovery-bar" id="recoveryBar" hidden>
+        <span id="recoveryText"></span>
+        <button id="downloadBackupBtn" class="subtle">Download Saved Backup CSV</button>
+        <button id="clearBackupBtn" class="subtle">Dismiss</button>
+      </div>
+      <div class="card-actions">
+        <span class="left" id="videoReadyNote" style="font-size:12px;color:var(--muted);">Loading video metadata…</span>
+        <button id="beginWizardBtn" class="primary" disabled>Start Participant Session →</button>
+      </div>
+    </section>
+
+    <!-- 2. APPENDIX A: CONSENT / AGREEMENT NOTE -->
+    <section class="card" id="screenConsent" hidden>
+      <h1>Agreement Note</h1>
+      <p>Hi! This is a small test for my university course (SM2291, CityU). You will look for scenes in a short film using two kinds of video bars. It takes about 25 minutes.</p>
+      <ul>
+        <li>The page saves your mouse moves and times. We do not record your face, voice or screen.</li>
+        <li>We do not need your real name. You may give a nickname, or nothing.</li>
+        <li>Results are only used for this course and only shown as group numbers.</li>
+        <li>You can stop at any time, and you can ask us to delete your data.</li>
+        <li>Take a break any time you like.</li>
+      </ul>
+      <div class="setup-grid" style="margin-top:16px;">
+        <label>Participant ID (assigned)
+          <input id="consentPid" type="text" readonly>
+        </label>
+        <label>Nickname (optional — do NOT enter your real name)
+          <input id="consentNickname" type="text" placeholder="Optional nickname" maxlength="40" autocomplete="off">
+        </label>
+      </div>
+      <label class="consent-box">
+        <input type="checkbox" id="consentCheck">
+        <span>I have read this and I agree to join.</span>
+      </label>
+      <div class="preload-bar" id="consentPreloadBar">
+        <span id="consentPreloadText">影片載入中…</span>
+        <div class="preload-track"><div class="preload-fill" id="consentPreloadFill"></div></div>
+      </div>
+      <div class="card-actions">
+        <button id="consentBackBtn" class="subtle left">← Back to Setup</button>
+        <button id="consentNextBtn" class="primary" disabled>Continue to Start Questions →</button>
+      </div>
+    </section>
+
+    <!-- 3. APPENDIX B: PRE-QUESTIONNAIRE (4 QUESTIONS) -->
+    <section class="card" id="screenPreQ" hidden>
+      <h1>Start Questions (4 quick questions)</h1>
+      <p>Takes about 20 seconds. Screen size is recorded automatically by the page.</p>
+      <div class="q-group">
+        <div class="q-title">1. Your age?</div>
+        <div class="radio-row">
+          <label class="radio-pill"><input type="radio" name="pre_age" value="18-21"> 18–21</label>
+          <label class="radio-pill"><input type="radio" name="pre_age" value="22-25"> 22–25</label>
+          <label class="radio-pill"><input type="radio" name="pre_age" value="26-30"> 26–30</label>
+          <label class="radio-pill"><input type="radio" name="pre_age" value="31-35"> 31–35</label>
+        </div>
+      </div>
+      <div class="q-group">
+        <div class="q-title">2. How often do you drag a video bar to look for a part?</div>
+        <div class="radio-row">
+          <label class="radio-pill"><input type="radio" name="pre_scrub_freq" value="Rarely"> Rarely</label>
+          <label class="radio-pill"><input type="radio" name="pre_scrub_freq" value="Sometimes"> Sometimes</label>
+          <label class="radio-pill"><input type="radio" name="pre_scrub_freq" value="Often"> Often</label>
+        </div>
+      </div>
+      <div class="q-group">
+        <div class="q-title">3. Do you edit videos (e.g., CapCut, Premiere)?</div>
+        <div class="radio-row">
+          <label class="radio-pill"><input type="radio" name="pre_video_edit" value="No"> No</label>
+          <label class="radio-pill"><input type="radio" name="pre_video_edit" value="A little"> A little</label>
+          <label class="radio-pill"><input type="radio" name="pre_video_edit" value="Often"> Often</label>
+        </div>
+      </div>
+      <div class="q-group">
+        <div class="q-title">4. Have you seen the film "Tears of Steel" before?</div>
+        <div class="radio-row">
+          <label class="radio-pill"><input type="radio" name="pre_seen_film" value="No"> No</label>
+          <label class="radio-pill"><input type="radio" name="pre_seen_film" value="Yes"> Yes</label>
+        </div>
+      </div>
+      <div class="card-actions">
+        <button id="preQNextBtn" class="primary" disabled>Continue to Instructions →</button>
+      </div>
+    </section>
+
+    <!-- 4. APPENDIX C: SCRIPTED INSTRUCTIONS -->
+    <section class="card" id="screenInstruction" hidden>
+      <h1 id="instrHeading">Instructions</h1>
+      <div id="instrGeneralWrap">
+        <p style="font-weight:600;color:#d8ddf0;">How each trial works:</p>
+        <div class="script-box">
+          "You will see a picture from a film for 5 seconds. Then it goes away. Find the same scene in the film, as fast and as correctly as you can. Let go of the mouse when the big picture shows it. There is no time or mark to help you. If you can't find it in 1 minute, it moves on by itself. That's OK."
+        </div>
+      </div>
+      <p style="font-weight:600;color:#d8ddf0;" id="instrToolLabel">Tool instructions:</p>
+      <div class="script-box" id="instrToolScript"></div>
+      <p id="instrPracticeNote">You will start with <strong>4 practice pictures</strong> (not counted). You may ask questions during practice.</p>
+      <div class="card-actions">
+        <button id="instrStartBtn" class="primary">Start Practice Trials →</button>
+      </div>
+    </section>
+
+    <!-- 5. SHORT REST / 2-MINUTE BREAK SCREEN -->
+    <section class="card" id="screenBreak" hidden>
+      <h1 id="breakTitle">Short Rest</h1>
+      <p id="breakDesc"></p>
+      <div class="timer-big" id="breakClock">00:10</div>
+      <div class="card-actions">
+        <button id="breakSkipBtn" class="subtle left">Experimenter Skip</button>
+        <button id="breakContinueBtn" class="primary" disabled>Continue →</button>
+      </div>
+    </section>
+
+    <!-- 6. VIDEO PLAYER STAGE (USED IN BOTH STUDY & FREE PLAY) -->
+    <section id="screenPlayer" hidden>
+      <div class="stage-header">
+        <h2 id="conditionTitle">Two-bar tool</h2>
+        <div class="stage-meta">
+          <span class="hint-legend" id="hintLegend" hidden>Shaded area = approximate region (~2.5 min)</span>
+          <span id="trialBadge"></span>
+          <span id="progressText"></span>
+          <span class="timeout-pill" id="timeoutPill" hidden>Time left: 60s</span>
+        </div>
+      </div>
+      <section class="player" aria-label="Video scene search interface">
+        <div class="preview" id="previewStage">
+          <video id="committedVideo" playsinline preload="auto" hidden></video>
+          <video id="previewVideo" playsinline preload="auto"></video>
+          <img id="cueImage" alt="Target scene cue" hidden>
+          <div class="chip stage-note" id="stageNote">Live frame</div>
+          <div class="chip frame-readout time-secret" id="frameReadout">—</div>
+          <div class="chip committed-readout time-secret" id="committedReadout" hidden>—</div>
+          <div class="chip seek-message" id="seekMessage" hidden>Updating preview…</div>
+          <div class="load-message" id="loadMessage">Loading video…</div>
+          <div class="trial-curtain" id="trialCurtain" hidden>
+            <strong id="curtainMessage">Preparing…</strong>
+            <p id="curtainDetail"></p>
+            <button id="curtainActionBtn" class="primary" hidden>Resume</button>
+          </div>
+          <div class="cue-banner" id="cueBanner" hidden>Remember this scene · <span id="cueCountdown">5.0</span> s</div>
+        </div>
+        <div class="player-controls" id="playerControls">
+          <div class="toolbar">
+            <div class="toolbar-left">
+              <button id="playButton" class="free-only" disabled>Play</button>
+              <div class="time time-secret"><span id="selectedTime">—</span><span class="duration">/ <span id="durationTime">—</span></span></div>
+            </div>
+            <span class="mode" id="modeLabel">Ready</span>
+          </div>
+          <div class="scrub-deck" id="scrubDeck">
+            <div class="axis-heading"><strong id="axisTitle">Full video</strong><span id="axisInstruction">Hold & drag to search</span></div>
+            <div class="axis" id="seekAxis" role="slider" aria-label="Video timeline" tabindex="0">
+              <div class="rail"></div><div class="hint-band" id="hintBand" hidden></div><div class="local-window" id="overviewWindow" hidden></div><div class="fill" id="seekFill"></div><div class="needle" id="seekNeedle"></div>
+            </div>
+            <div class="axis-labels"><span id="rangeStart">Start</span><span></span><span id="rangeEnd">End</span></div>
+            <div class="fine-zone" id="fineZone">
+              <div class="fine-title"><strong id="fineTitle">↓ Keep holding & move down to zoom in</strong><span id="fineRange" class="time-secret">—</span></div>
+              <div id="localControls">
+                <div class="axis" id="localAxis" aria-label="Fine local timeline"><div class="rail"></div><div class="fill" id="localFill"></div><div class="needle" id="localNeedle"></div></div>
+                <div class="axis-labels"><span id="localStart" class="time-secret">—</span><span>Zoomed minute (fine)</span><span id="localEnd" class="time-secret">—</span></div>
+              </div>
+            </div>
+            <div class="strip-heading"><span id="stripLabel">Preview strip</span><span id="stripStatus">Ready</span></div>
+            <div class="filmstrip" id="filmstrip"></div>
+          </div>
+        </div>
+      </section>
+      <div class="study-footer">
+        <div class="ref-dock" id="refDock" hidden>
+          <div class="ref-thumb-wrap"><img id="refThumbImg" alt="Target reference scene"></div>
+          <div class="ref-meta">
+            <span class="ref-tag" id="refTagLabel">目標畫面（持續參考）</span>
+            <p id="studyStatus" role="status">請按住進度條拖曳，於淺金區域內搵出同一幕並鬆開滑鼠左鍵。</p>
+          </div>
+        </div>
+        <p id="freeStatus" class="free-only" style="margin:0 auto 0 0;font-size:13px;color:#c9cede;">自由試玩模式：按住進度條拖曳體驗手感（不會計分）。</p>
+        <button id="exportFreeBtn" class="subtle free-only" disabled>Export Free-Play CSV</button>
+        <button id="abortStudyBtn" class="subtle" hidden>Exit Study (Save Partial)</button>
+      </div>
+    </section>
+
+    <!-- 7. APPENDIX D: POST-QUESTIONNAIRE (6 QUESTIONS) -->
+    <section class="card" id="screenPostQ" hidden>
+      <h1>End Questions (about 1 minute)</h1>
+      <p>For Q1–Q3, give each tool a score from <strong>1 (not at all)</strong> to <strong>5 (very much)</strong>.</p>
+      <table class="likert-table">
+        <thead>
+          <tr><th>#</th><th>Statement</th><th>Normal bar (1–5)</th><th>Two-bar (1–5)</th></tr>
+        </thead>
+        <tbody id="likertRows"></tbody>
+      </table>
+
+      <div class="q-group">
+        <div class="q-title">Q4. Which tool do you like more?</div>
+        <div class="radio-row">
+          <label class="radio-pill"><input type="radio" name="post_q4" value="Normal"> Normal</label>
+          <label class="radio-pill"><input type="radio" name="post_q4" value="Two-bar"> Two-bar</label>
+          <label class="radio-pill"><input type="radio" name="post_q4" value="Same"> Same</label>
+        </div>
+      </div>
+      <div class="q-group">
+        <div class="q-title">Q5. Did you ever go past the scene without seeing it?</div>
+        <div class="radio-row">
+          <label class="radio-pill"><input type="radio" name="post_q5" value="No"> No</label>
+          <label class="radio-pill"><input type="radio" name="post_q5" value="Normal"> Normal</label>
+          <label class="radio-pill"><input type="radio" name="post_q5" value="Two-bar"> Two-bar</label>
+          <label class="radio-pill"><input type="radio" name="post_q5" value="Both"> Both</label>
+        </div>
+      </div>
+      <div class="q-group">
+        <div class="q-title">Q6. What was the hardest part?</div>
+        <div class="radio-row">
+          <label class="radio-pill"><input type="radio" name="post_q6" value="Finding the right part of the film"> Finding the right part of the film</label>
+          <label class="radio-pill"><input type="radio" name="post_q6" value="Stopping on the exact scene"> Stopping on the exact scene</label>
+          <label class="radio-pill"><input type="radio" name="post_q6" value="Using the lower bar"> Using the lower bar</label>
+          <label class="radio-pill"><input type="radio" name="post_q6" value="Nothing was hard"> Nothing was hard</label>
+        </div>
+      </div>
+      <div class="q-group">
+        <div class="q-title">Optional comment (anything you noticed, or leave blank):</div>
+        <textarea id="postComment" rows="2" style="width:100%;" placeholder="Optional"></textarea>
+      </div>
+      <div class="card-actions">
+        <button id="postQSubmitBtn" class="primary" disabled>Finish & View Debriefing →</button>
+      </div>
+    </section>
+
+    <!-- 8. STEP 5.7: DEBRIEFING & ONE-CLICK EXPORT -->
+    <section class="card" id="screenDebrief" hidden>
+      <h1>Thank You — Debriefing</h1>
+      <p>You have finished all trials and questions. Here is what we were testing:</p>
+      <div class="script-box">
+        In this study we compared a standard single video progress bar against our two-bar (coarse + zoomed 1-minute fine) scrubber across both <strong>short shots (≤ 2 seconds)</strong> and <strong>long shots (≥ 7.5 seconds)</strong>. We wanted to see whether the two-bar tool helps on longer shots while testing whether fast dragging on the upper bar causes users to jump past very short shots.
+      </div>
+      <p>Your anonymous Participant ID is <strong id="debriefPid" style="color:var(--coarse);font-family:var(--mono);"></strong>. You may ask us to delete your data at any time by quoting this ID. Thank you for helping with SM2291!</p>
+      <div class="upload-banner" id="uploadStatusBanner" hidden></div>
+      <h2 id="debriefSummaryHeading">Session Summary (Experimenter Check)</h2>
+      <table class="summary-table">
+        <thead><tr><th>Metric</th><th>Value</th></tr></thead>
+        <tbody id="summaryBody"></tbody>
+      </table>
+      <div class="card-actions">
+        <button id="newSessionBtn" class="subtle left">New Participant</button>
+        <button id="dlBundleJsonBtn" class="primary">Download Result File (1 File — Send to Researcher)</button>
+        <button id="dlTrialCsvBtn" class="subtle">Download Trials CSV</button>
+        <button id="dlQuestCsvBtn" class="subtle">Download Questionnaire CSV</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="assets/media.js"></script>
+  <script src="assets/stimuli.js"></script>
+  <script src="interaction-log.js"></script>
+  <script src="trial-engine.js"></script>
+  <script>
+  (() => {
+    'use strict';
+    const $ = id => document.getElementById(id);
+    const BACKUP_KEY = 'sm2291_a2_last_session_v1';
+    const sample = window.PROTOTYPE_MEDIA;
+    const log = window.SM2291Log.create();
+    const study = window.SM2291Study.create();
+
+    const video = $('previewVideo'), committedVideo = $('committedVideo'), cueImage = $('cueImage');
+    const SCREENS = ['screenSetup', 'screenConsent', 'screenPreQ', 'screenInstruction', 'screenBreak', 'screenPlayer', 'screenPostQ', 'screenDebrief'];
+
+    const urlParams = new URLSearchParams(location.search);
+    const directPid = (urlParams.get('pid') || '').trim();
+    const directOrder = urlParams.get('order') ? Number(urlParams.get('order')) : null;
+    const directPreset = urlParams.get('preset') || 'rec14';
+    // Optional cloud upload endpoint (e.g., Google Apps Script Web App URL or local /api/submit)
+    const CLOUD_UPLOAD_URL = urlParams.get('endpoint') || window.SM2291_UPLOAD_URL || '';
+    let appMode = 'setup'; // 'setup' | 'study' | 'free'
+    // Default language: Traditional Chinese ('zh'); pass ?lang=en or click topbar toggle for English
+    let lang = urlParams.get('lang') === 'en' ? 'en' : 'zh';
+    let condition = 'dual'; // 'dual' | 'baseline'
+    let videoBlobUrl = null, videoPreloadDone = false, pendingBlobSwap = false, usingCdnFallback = false;
+    const IS_GH_PAGES = location.hostname.endsWith('.github.io');
+    const CDN_VIDEO_URL = IS_GH_PAGES ? 'https://cdn.jsdelivr.net/gh/jowilksasella/sm2291-study@main/assets/tears-of-steel.mp4' : '';
+    const INITIAL_VIDEO_URL = CDN_VIDEO_URL || sample.src;
+    let ready = false, duration = 0, selected = 0, actual = 0, mode = 'idle', drag = null;
+    let desired = 0, busy = false, frameStatus = 'loading', fineWindow = { start: 0, end: 0 };
+    let committedDesired = 0, committedActual = 0, committedBusy = false;
+    let stripGeneration = 0, stripRangeKey = '', stripEntries = [];
+    const spriteImages = new Map();
+
+    // Study session state
+    let studyEpoch = 0, cueTimer = null, timeoutTimer = null, timeoutTick = null, savedTimer = null, breakTimer = null, frameWaitCancel = null;
+    let sessionMeta = null;
+    let currentInstructionStep = null;
+
+    // Build Likert Q1-Q3 rows cleanly
+    const LIKERT_ITEMS = [
+      { key: 'q1_easy', label: 'Q1', text: 'It was easy to find the scene.' },
+      { key: 'q2_sure', label: 'Q2', text: 'I was sure I stopped at the right scene.' },
+      { key: 'q3_tired', label: 'Q3', text: 'It made my hand or eyes tired.' }
+    ];
+    LIKERT_ITEMS.forEach(item => {
+      const tr = document.createElement('tr');
+      const cells = ['normal', 'two_bar'].map(tool => {
+        const name = `post_${item.key}_${tool}`;
+        return `<td><div class="scale-cell">${[1,2,3,4,5].map(v => `<label><input type="radio" name="${name}" value="${v}">${v}</label>`).join('')}</div></td>`;
+      }).join('');
+      tr.innerHTML = `<td><strong>${item.label}</strong></td><td>${item.text}</td>${cells}`;
+      $('likertRows').appendChild(tr);
+    });
+
+    function showScreen(screenId) {
+      SCREENS.forEach(id => { $(id).hidden = id !== screenId; });
+    }
+
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+    const fmt = (t, dec = false) => {
+      if (!Number.isFinite(t)) return '—';
+      const ms = Math.max(0, Math.floor(t * 1000));
+      const sec = Math.floor(ms / 1000), m = Math.floor(sec / 60), s = sec % 60;
+      return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0') + (dec ? '.' + String(ms % 1000).padStart(3, '0') : '');
+    };
+    const localRange = t => {
+      const span = Math.min(60, duration || 60);
+      const start = clamp(t - span / 2, 0, Math.max(0, (duration || 60) - span));
+      return { start, end: start + span };
+    };
+    const isFine = () => condition === 'dual' && mode === 'fine';
+    const stripRange = () => isFine() ? fineWindow : { start: 0, end: duration };
+    const pctPos = (t, r) => r.end > r.start ? clamp((t - r.start) / (r.end - r.start), 0, 1) * 100 : 0;
+    const previewPending = () => busy || video.seeking || frameStatus === 'seeking' || Math.abs(actual - selected) >= .02;
+    const toolLabel = t => {
+      const isTwo = t === 'two_bar' || t === 'dual';
+      if (lang === 'zh') return isTwo ? '雙層進度條（Two-bar）' : '普通進度條（Normal bar）';
+      return isTwo ? 'Two-bar tool' : 'Normal bar';
+    };
+
+    // Bilingual UI helper (English <-> Traditional Chinese); CSV/JSON exports always stay standard English.
+    function renderConsentAndFormsLang() {
+      const zh = lang === 'zh';
+      $('langToggleBtn').textContent = zh ? 'English' : '繁體中文';
+      $('fullscreenBtn').textContent = zh ? '全螢幕 (F11)' : 'Full Screen';
+      if (appMode !== 'study') $('toggleFreeBtn').textContent = appMode === 'free' ? (zh ? '返回實驗設定' : 'Back to Study Setup') : (zh ? '自由試玩' : 'Free Play');
+      $('hintLegend').textContent = zh ? '淺金陰影 = 大概記憶區域（約 2.5 分鐘）' : 'Shaded area = approximate region (~2.5 min)';
+      $('beginWizardBtn').textContent = zh ? '開始受試者測試 →' : 'Start Participant Session →';
+
+      // Consent screen
+      const sc = $('screenConsent');
+      sc.querySelector('h1').textContent = zh ? '參與同意書（無須填寫真名）' : 'Agreement Note';
+      sc.querySelector('p').textContent = zh
+        ? '你好！這是香港城市大學 SM2291 課程的小型體驗測試。你會用兩種影片進度條在短片中尋找畫面，分為上下兩部分（各 7 題，每題約 10 秒），全程只需約 3–4 分鐘。'
+        : 'Hi! This is a small test for my university course (SM2291, CityU). You will look for scenes in a short film using two kinds of video bars (two short parts of 7 scenes each, ~10 s per scene, about 3–4 minutes total).';
+      const consentLis = sc.querySelectorAll('li');
+      const consentTexts = zh ? [
+        '本頁只會在本地記錄你的滑鼠操作與耗時，不會錄影你的樣貌、聲音或螢幕。',
+        '我們不需要你的真實姓名或學號，可隨意填寫暱稱或留空。',
+        '所有測試均於本機離線運行，不會將資料傳送至第三方伺服器或 AI 服務。',
+        '數據僅作本課程作業用途，並只以群體統計或匿名編號（P01–P08）呈現。',
+        '你可隨時暫停、休息、退出，並隨時憑編號要求刪除資料。'
+      ] : [
+        'The page saves your mouse moves and times locally. We do not record your face, voice or screen.',
+        'We do not need your real name. You may give a nickname, or nothing.',
+        'All study trials run offline in the browser; no data is sent to third-party servers or AI services.',
+        'Results are only used for this course and only shown as group numbers.',
+        'You can stop at any time, take a break whenever you like, and ask us to delete your data.'
+      ];
+      consentLis.forEach((li, i) => { if (consentTexts[i]) li.textContent = consentTexts[i]; });
+      sc.querySelector('.consent-box span').textContent = zh ? '我已閱讀以上內容，並同意參與測試。' : 'I have read this and I agree to join.';
+      $('consentBackBtn').textContent = zh ? '← 返回設定' : '← Back to Setup';
+      $('consentNextBtn').textContent = zh ? '繼續填寫開始問題 →' : 'Continue to Start Questions →';
+
+      // Pre-Q screen (keep English input values intact for CSV!)
+      const sp = $('screenPreQ');
+      sp.querySelector('h1').textContent = zh ? '開始前問題（4 條快選題）' : 'Start Questions (4 quick questions)';
+      sp.querySelector('p').textContent = zh ? '約需 20 秒；螢幕解像度會由網頁自動記錄。' : 'Takes about 20 seconds. Screen size is recorded automatically by the page.';
+      const preTitles = sp.querySelectorAll('.q-title');
+      const preMap = zh
+        ? ['1. 你的年齡組別？', '2. 你平時有多常拉動影片進度條去尋找片段？', '3. 你平時有剪輯影片嗎（例如 CapCut、Premiere）？', '4. 你以前看過短片《Tears of Steel》嗎？']
+        : ['1. Your age?', '2. How often do you drag a video bar to look for a part?', '3. Do you edit videos (e.g., CapCut, Premiere)?', '4. Have you seen the film "Tears of Steel" before?'];
+      preTitles.forEach((el, i) => { if (preMap[i]) el.textContent = preMap[i]; });
+      $('preQNextBtn').textContent = zh ? '繼續閱讀操作說明 →' : 'Continue to Instructions →';
+
+      // Post-Q screen
+      const sq = $('screenPostQ');
+      sq.querySelector('h1').textContent = zh ? '測試後問題（約 1 分鐘）' : 'End Questions (about 1 minute)';
+      sq.querySelector('p').innerHTML = zh
+        ? '第 1–3 題請分別為兩款工具評分：<strong>1 分（完全不同意）</strong>至 <strong>5 分（非常同意）</strong>。<span style="color:var(--warn);">（留意 Q3 問疲勞程度：分數越高代表越累）</span>'
+        : 'For Q1–Q3, give each tool a score from <strong>1 (not at all)</strong> to <strong>5 (very much)</strong>. <span style="color:var(--warn);">(Note: for Q3, higher = more tired.)</span>';
+      const lRows = $('likertRows').querySelectorAll('tr');
+      const lTexts = zh
+        ? ['我覺得好容易搵到目標畫面。', '我有信心自己停喺啱嘅嗰一幕。', '用落會令我隻手或者隻眼覺得攰（分數越高＝越攰）。']
+        : ['It was easy to find the scene.', 'I was sure I stopped at the right scene.', 'It made my hand or eyes tired.'];
+      lRows.forEach((tr, i) => { if (lTexts[i]) tr.children[1].textContent = lTexts[i]; });
+      const postTitles = sq.querySelectorAll('.q-title');
+      const postMap = zh
+        ? ['Q4. 你較喜歡哪一款進度條？', 'Q5. 搜尋時，你有沒有試過拉過了目標畫面卻沒看到？', 'Q6. 整個過程中最困難的部分是什麼？', '可選補充意見（可留空）：']
+        : ['Q4. Which tool do you like more?', 'Q5. Did you ever go past the scene without seeing it?', 'Q6. What was the hardest part?', 'Optional comment (anything you noticed, or leave blank):'];
+      postTitles.forEach((el, i) => { if (postMap[i]) el.textContent = postMap[i]; });
+      $('postQSubmitBtn').textContent = zh ? '完成並查看實驗解說 →' : 'Finish & View Debriefing →';
+
+      // Instruction general script
+      const gw = $('instrGeneralWrap');
+      gw.querySelector('p').textContent = zh ? '每題操作流程：' : 'How each trial works:';
+      gw.querySelector('.script-box').textContent = zh
+        ? '「每一題的『目標參考圖』都會一直顯示在播放器正下方讓你隨時對照。進度條上的淺金色陰影標示了這一幕大概所在的 2.5 分鐘區域（位置隨機，並不代表正中間）。請用滑鼠按住進度條，盡快且準確地找到同一幕，見到主畫面顯示該場景時鬆開左鍵。條上沒有時間數字；若 1 分鐘內未找到會自動跳下一題，完全沒關係。」'
+        : '"On each trial, the target scene reference picture stays visible right below the player so you can compare at any time. The shaded zone on the bar shows the approximate 2.5-minute region containing the scene (randomly offset, not centered). Drag the bar with your mouse to find the exact scene as fast and accurately as you can, and release when the main picture matches. There are no timestamps. If you cannot find it in 1 minute, it moves on automatically."';
+      $('instrStartBtn').textContent = zh ? '開始練習題 →' : 'Start Practice Trials →';
+      $('refTagLabel').textContent = zh ? '目標畫面（持續參考）' : 'Target Scene (Reference)';
+      $('abortStudyBtn').textContent = zh ? '提前結束（保留已測紀錄）' : 'Exit Study (Save Partial)';
+
+      // Debrief screen
+      const sd = $('screenDebrief');
+      sd.querySelector('h1').textContent = zh ? '多謝參與 — 實驗解說' : 'Thank You — Debriefing';
+      sd.querySelector('p').textContent = zh
+        ? '你已完成所有測試題目與問卷！以下簡單向你介紹這次研究的真實目的：'
+        : 'You have finished all trials and questions. Here is what we were testing:';
+      sd.querySelector('.script-box').innerHTML = zh
+        ? '本次實驗旨在比較普通單層進度條與雙層進度條（粗調＋凍結 1 分鐘細調）在尋找<strong>短鏡頭（≤ 2 秒）</strong>與<strong>長鏡頭（≥ 7.5 秒）</strong>時的表現，驗證雙層工具是否能加快長鏡頭定位，並檢視快速粗拉時是否更容易跳過極短鏡頭。'
+        : 'In this study we compared a standard single video progress bar against our two-bar (coarse + zoomed 1-minute fine) scrubber across both <strong>short shots (≤ 2 seconds)</strong> and <strong>long shots (≥ 7.5 seconds)</strong>. We wanted to see whether the two-bar tool helps on longer shots while testing whether fast dragging on the upper bar causes users to jump past very short shots.';
+      $('debriefSummaryHeading').textContent = zh ? '場次摘要' : 'Session Summary (Experimenter Check)';
+      $('dlBundleJsonBtn').textContent = zh ? '下載完整結果檔（只需傳這 1 個檔給研究者）' : 'Download Result File (1 File — Send to Researcher)';
+      $('dlTrialCsvBtn').textContent = zh ? '下載試驗 CSV' : 'Download Trials CSV';
+      $('dlQuestCsvBtn').textContent = zh ? '下載問卷 CSV' : 'Download Questionnaire CSV';
+      $('newSessionBtn').textContent = zh ? '下一位受試者' : 'New Participant';
+
+      // Refresh live instruction/strip if visible
+      if (currentInstructionStep && !$('screenInstruction').hidden) renderInstructionStep(currentInstructionStep);
+      renderCondition();
+    }
+
+    $('langToggleBtn').addEventListener('click', () => {
+      lang = lang === 'en' ? 'zh' : 'en';
+      renderConsentAndFormsLang();
+    });
+
+    // Controls visibility
+    const player = document.querySelector('.player');
+    let controlsTimer = null;
+    function setControlsVisible(v) { document.body.dataset.controlsVisible = String(v); }
+    function pulseControls() {
+      if (appMode === 'study') return;
+      clearTimeout(controlsTimer);
+      setControlsVisible(true);
+      if (!drag) controlsTimer = setTimeout(() => { if (!drag && appMode !== 'study') setControlsVisible(false); }, 2000);
+    }
+    player.addEventListener('pointermove', () => pulseControls());
+    player.addEventListener('pointerenter', () => pulseControls());
+
+    // Setup Order Preview
+    function updateOrderPreview() {
+      const pid = $('setupPid').value.trim() || 'P01';
+      const sel = $('setupOrder').value;
+      const ord = window.SM2291Study.resolveOrder(pid, sel === 'auto' ? null : Number(sel));
+      $('orderPreview').innerHTML =
+        `Assigned <code>Order ${ord.orderNo}</code> for <code>${pid}</code> · ` +
+        `<strong>Half 1:</strong> ${toolLabel(ord.firstTool)} + Set ${ord.firstSet} (${ord.shotOrder[0]} → ${ord.shotOrder[1]}) · ` +
+        `<strong>Half 2:</strong> ${toolLabel(ord.secondTool)} + Set ${ord.secondSet} (${ord.shotOrder[0]} → ${ord.shotOrder[1]})`;
+    }
+    $('setupPid').addEventListener('input', updateOrderPreview);
+    $('setupOrder').addEventListener('change', updateOrderPreview);
+    updateOrderPreview();
+
+    // Backup recovery check
+    function checkBackup() {
+      try {
+        const raw = localStorage.getItem(BACKUP_KEY);
+        if (!raw) { $('recoveryBar').hidden = true; return; }
+        const snap = JSON.parse(raw);
+        if (snap && snap.csv) {
+          $('recoveryText').textContent = `Recovered local backup for ${snap.participantId} (${snap.rowCount} rows, saved ${snap.savedAt}).`;
+          $('recoveryBar').hidden = false;
+        }
+      } catch (_) {}
+    }
+    function saveBackup() {
+      if (!sessionMeta) return;
+      try {
+        localStorage.setItem(BACKUP_KEY, JSON.stringify({
+          participantId: sessionMeta.participantId,
+          orderNo: sessionMeta.orderNo,
+          rowCount: study.rows().length,
+          savedAt: new Date().toLocaleTimeString(),
+          csv: study.toCSV(),
+          meta: sessionMeta
+        }));
+      } catch (_) {}
+    }
+    $('downloadBackupBtn').addEventListener('click', () => {
+      const snap = JSON.parse(localStorage.getItem(BACKUP_KEY) || '{}');
+      if (snap.csv) downloadFile(snap.csv, `${snap.participantId || 'backup'}_order${snap.orderNo || 'X'}_trials.csv`, 'text/csv;charset=utf-8');
+    });
+    $('clearBackupBtn').addEventListener('click', () => { localStorage.removeItem(BACKUP_KEY); $('recoveryBar').hidden = true; });
+    checkBackup();
+
+    // Full screen toggle
+    $('fullscreenBtn').addEventListener('click', () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+      else document.exitFullscreen?.().catch(() => {});
+    });
+
+    // Free play toggle
+    $('toggleFreeBtn').addEventListener('click', () => {
+      if (appMode === 'study') return;
+      if (appMode === 'free') {
+        appMode = 'setup';
+        document.body.dataset.appMode = 'setup';
+        $('appModeLabel').textContent = 'Setup';
+        $('toggleFreeBtn').textContent = 'Free Play';
+        showScreen('screenSetup');
+      } else {
+        appMode = 'free';
+        document.body.dataset.appMode = 'free';
+        $('appModeLabel').textContent = 'Free Play';
+        $('toggleFreeBtn').textContent = 'Back to Study Setup';
+        $('abortStudyBtn').hidden = true;
+        $('timeoutPill').hidden = true;
+        $('trialBadge').innerHTML = '';
+        $('progressText').textContent = 'Unscored free play';
+        showScreen('screenPlayer');
+        renderCondition();
+        setControlsVisible(true);
+      }
+    });
+
+    // Condition switcher (free play only)
+    document.querySelectorAll('[data-condition-choice]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (appMode !== 'free' || drag) return;
+        condition = btn.dataset.conditionChoice;
+        mode = 'idle';
+        fineWindow = localRange(selected);
+        if (condition === 'baseline') queueCommit(selected);
+        renderCondition();
+      });
+    });
+
+    // Render video & controls
+    function renderState() {
+      const st = study.state();
+      const locked = appMode === 'study';
+      const blocked = locked && !['armed', 'active'].includes(st.phase);
+      document.body.dataset.appMode = appMode;
+      document.body.dataset.studyPhase = st.phase;
+      document.body.dataset.trialBlock = String(blocked);
+      document.body.dataset.condition = condition;
+      document.body.dataset.mode = mode;
+      document.body.dataset.dragging = String(!!drag);
+
+      $('selectedTime').textContent = ready ? fmt(selected, true) : '—';
+      $('durationTime').textContent = ready ? fmt(duration) : '—';
+      $('frameReadout').textContent = !ready ? '—' : fmt(condition === 'baseline' && !drag ? committedActual : actual, true);
+      $('committedReadout').hidden = condition !== 'baseline' || locked;
+      $('committedReadout').textContent = drag ? 'Release to jump' : 'At ' + fmt(committedActual);
+      $('modeLabel').textContent = !ready ? 'Loading' : mode === 'fine' ? 'Fine (Lower bar)' : mode === 'coarse' ? 'Coarse (Full bar)' : 'Ready';
+      $('seekMessage').hidden = frameStatus !== 'seeking' || (condition === 'baseline' && !drag);
+
+      $('fineZone').classList.toggle('active', isFine());
+      $('fineTitle').textContent = isFine() ? 'Zoomed in · move up to zoom out' : '↓ Keep holding & move down to zoom in';
+      const fullRange = { start: 0, end: duration || 1 };
+      const pct = pctPos(selected, fullRange);
+      $('seekFill').style.width = pct + '%';
+      $('seekNeedle').style.left = pct + '%';
+
+      // Render 150s fuzzy remembered-region band during active Study search (Option A)
+      const showHint = locked && !blocked && Number.isFinite(st.hintStartSec) && Number.isFinite(st.hintEndSec) && duration > 0;
+      $('hintBand').hidden = !showHint;
+      $('hintLegend').hidden = !showHint;
+      if (showHint) {
+        $('hintBand').style.left = pctPos(st.hintStartSec, fullRange) + '%';
+        $('hintBand').style.width = ((st.hintEndSec - st.hintStartSec) / duration * 100) + '%';
+      }
+
+      $('rangeStart').textContent = locked ? (lang === 'zh' ? '起點' : 'Start') : (ready ? fmt(0) : '—');
+      $('rangeEnd').textContent = locked ? (lang === 'zh' ? '片尾' : 'End') : (ready ? fmt(duration) : '—');
+      $('axisInstruction').textContent = isFine()
+        ? (lang === 'zh' ? '總覽條（位置已鎖定）' : 'Overview bar (fixed)')
+        : (lang === 'zh' ? '按住滑鼠左鍵左右拉動' : 'Hold mouse & drag left/right');
+      $('fineRange').textContent = ready ? fmt(fineWindow.start) + '–' + fmt(fineWindow.end) : '—';
+
+      const lpct = pctPos(selected, fineWindow);
+      $('localFill').style.width = lpct + '%';
+      $('localNeedle').style.left = lpct + '%';
+      $('localStart').textContent = ready ? fmt(fineWindow.start) : '—';
+      $('localEnd').textContent = ready ? fmt(fineWindow.end) : '—';
+      $('overviewWindow').hidden = !isFine();
+      $('overviewWindow').style.left = pctPos(fineWindow.start, fullRange) + '%';
+      $('overviewWindow').style.width = (duration ? (fineWindow.end - fineWindow.start) / duration * 100 : 0) + '%';
+
+      $('playButton').disabled = !ready || !!drag || locked;
+      $('playButton').textContent = (condition === 'baseline' ? committedVideo : video).paused ? 'Play' : 'Pause';
+      $('exportFreeBtn').disabled = !!drag || !log.rows().length;
+      if (ready) renderStrip(false);
+    }
+
+    function positionSmallPreview(pointerX) {
+      if (condition !== 'baseline') return;
+      const stage = $('previewStage').getBoundingClientRect();
+      const sw = 220;
+      const x = pointerX == null ? stage.width / 2 : pointerX - stage.left;
+      $('previewStage').style.setProperty('--preview-x', clamp(x, sw / 2 + 8, Math.max(sw / 2 + 8, stage.width - sw / 2 - 8)) + 'px');
+      $('previewStage').style.setProperty('--preview-bottom', $('playerControls').offsetHeight + 8 + 'px');
+    }
+
+    function renderCondition() {
+      $('conditionTitle').textContent = toolLabel(condition);
+      $('fineZone').hidden = condition === 'baseline';
+      committedVideo.hidden = condition !== 'baseline';
+      $('stageNote').textContent = condition === 'dual' ? 'Two-bar · Full preview' : 'Normal bar · Small preview';
+      document.querySelectorAll('[data-condition-choice]').forEach(b => b.classList.toggle('chosen', b.dataset.conditionChoice === condition));
+      renderState();
+      renderStrip(true);
+      positionSmallPreview();
+    }
+
+    // Video seeking
+    function flushSeek() {
+      if (!ready || busy || video.seeking) return;
+      if (Math.abs(video.currentTime - desired) < .004 && video.readyState >= 2) { actual = video.currentTime; frameStatus = 'ready'; renderState(); return; }
+      busy = true; frameStatus = 'seeking'; renderState();
+      try { video.currentTime = desired; } catch (_) { busy = false; }
+    }
+    function selectTime(t) {
+      selected = clamp(t, 0, duration);
+      desired = selected;
+      if (!isFine()) fineWindow = localRange(selected);
+      video.pause();
+      renderState();
+      flushSeek();
+    }
+    function flushCommit() {
+      if (!ready || committedVideo.readyState < 1 || committedBusy || committedVideo.seeking) return;
+      if (Math.abs(committedVideo.currentTime - committedDesired) < .004 && committedVideo.readyState >= 2) { committedActual = committedVideo.currentTime; renderState(); return; }
+      committedBusy = true;
+      try { committedVideo.currentTime = committedDesired; } catch (_) { committedBusy = false; }
+    }
+    function queueCommit(t) { committedDesired = clamp(t, 0, duration); committedVideo.pause(); flushCommit(); }
+
+    video.addEventListener('seeked', () => {
+      if (!ready) return;
+      busy = false; actual = video.currentTime;
+      if (Math.abs(actual - desired) >= .004) flushSeek();
+      else { frameStatus = 'ready'; renderState(); }
+    });
+    committedVideo.addEventListener('seeked', () => {
+      committedBusy = false; committedActual = committedVideo.currentTime;
+      if (Math.abs(committedActual - committedDesired) >= .004) flushCommit();
+      renderState();
+    });
+    committedVideo.addEventListener('loadeddata', flushCommit);
+    video.addEventListener('loadedmetadata', () => {
+      if (!Number.isFinite(video.duration) || video.duration <= 0) return;
+      duration = video.duration; ready = true; frameStatus = 'ready'; busy = false; mode = 'idle';
+      selected = duration * 0.15; desired = selected; actual = 0; fineWindow = localRange(selected);
+      $('loadMessage').hidden = true;
+      $('videoReadyNote').textContent = `Video ready: Tears of Steel (${duration.toFixed(1)}s, 32 cues verified).`;
+      $('beginWizardBtn').disabled = false;
+      queueCommit(selected);
+      renderCondition();
+      flushSeek();
+    });
+    video.addEventListener('error', () => {
+      if (CDN_VIDEO_URL && !usingCdnFallback && !videoBlobUrl) {
+        usingCdnFallback = true;
+        video.src = sample.src; video.load();
+        committedVideo.src = sample.src; committedVideo.load();
+        return;
+      }
+      $('loadMessage').hidden = false;
+      $('loadMessage').textContent = 'Could not load assets/tears-of-steel.mp4. Start via "node serve.cjs" and ensure tears-of-steel.mp4 is inside Program/assets/.';
+      $('videoReadyNote').textContent = 'Video error: check Program/assets/tears-of-steel.mp4.';
+    });
+
+    // Live cursor-centered sliding filmstrip from preloaded 1-fps sprites (zero DOM churn, 60 FPS):
+    //   - Coarse / Normal bar: 9 frames centered on cursor, 5 s spacing (±20 s sliding ribbon)
+    //   - Two-bar Fine mode:   9 frames centered on cursor, 1 s spacing (±4 s zoomed fine ribbon)
+    const STRIP_SLOTS = 9;
+    const STRIP_HALF = 4; // center slot = index 4 (offset 0 = current playhead second)
+    const loadedSpriteMap = new Map();
+
+    function spriteFrame(time) {
+      if (!sample || !sample.sheets || !Number.isFinite(time) || time < 0 || time >= duration) return null;
+      const idx = Math.max(0, Math.floor(Math.min(time, Math.max(0, duration - .001)) / (sample.thumbInterval || 1)));
+      const sheet = sample.sheets.find(s => idx >= s.start && idx < s.start + s.count);
+      return sheet ? { sheet, index: idx - sheet.start, time: idx } : null;
+    }
+    function loadSprite(src) {
+      if (!spriteImages.has(src)) {
+        spriteImages.set(src, new Promise((res, rej) => {
+          const im = new Image();
+          im.onload = () => { loadedSpriteMap.set(src, im); res(im); };
+          im.onerror = rej;
+          im.src = src;
+        }));
+      }
+      return spriteImages.get(src);
+    }
+    function ensureStripSlots() {
+      if (stripEntries.length === STRIP_SLOTS) return;
+      $('filmstrip').replaceChildren();
+      stripEntries = [];
+      for (let i = 0; i < STRIP_SLOTS; i++) {
+        const fig = document.createElement('figure');
+        if (i === STRIP_HALF) fig.classList.add('is-center');
+        const cv = document.createElement('canvas');
+        const cap = document.createElement('figcaption');
+        cv.width = 160; cv.height = 90; cap.textContent = '—';
+        fig.append(cv, cap);
+        $('filmstrip').append(fig);
+        stripEntries.push({ figure: fig, canvas: cv, ctx: cv.getContext('2d'), caption: cap });
+      }
+    }
+    function drawSlot(entry, img, fr) {
+      const cols = sample.thumbCols || 10, w = sample.thumbWidth || 160, h = sample.thumbHeight || 90;
+      entry.ctx.drawImage(img, (fr.index % cols) * w, Math.floor(fr.index / cols) * h, w, h, 0, 0, 160, 90);
+    }
+    function renderStrip(force = false) {
+      if (!ready) return;
+      ensureStripSlots();
+      const fine = isFine();
+      const stepSec = fine ? 1 : 8;
+      const centerSec = Math.round(clamp(selected, 0, Math.max(0, duration - 1)));
+      const key = `${fine ? 'F1' : 'C8'}:${centerSec}:${lang}`;
+      if (!force && key === stripRangeKey) return;
+      stripRangeKey = key;
+      const gen = ++stripGeneration;
+      $('stripLabel').textContent = fine
+        ? (lang === 'zh' ? '細調實時縮圖帶 · 每 1 秒一格（±4 秒）' : 'Zoomed fine strip · every 1 s around cursor (±4 s)')
+        : (lang === 'zh' ? '實時跟隨縮圖帶 · 每 8 秒一格（±32 秒）' : 'Live preview strip · every 8 s around cursor (±32 s)');
+      $('stripStatus').textContent = fine
+        ? (lang === 'zh' ? '1 秒／格（細調）' : '1 s / frame (fine)')
+        : (lang === 'zh' ? '8 秒／格（粗調）' : '8 s / frame (coarse)');
+
+      for (let i = 0; i < STRIP_SLOTS; i++) {
+        const entry = stripEntries[i];
+        const t = centerSec + (i - STRIP_HALF) * stepSec;
+        const fr = spriteFrame(t);
+        if (!fr) {
+          entry.figure.classList.add('is-empty');
+          entry.ctx.fillStyle = '#090b11';
+          entry.ctx.fillRect(0, 0, 160, 90);
+          entry.caption.textContent = '—';
+          continue;
+        }
+        entry.figure.classList.remove('is-empty');
+        entry.caption.textContent = i === STRIP_HALF ? '[' + fmt(fr.time) + ']' : fmt(fr.time);
+        const cached = loadedSpriteMap.get(fr.sheet.src);
+        if (cached) {
+          drawSlot(entry, cached, fr);
+        } else {
+          loadSprite(fr.sheet.src).then(img => {
+            if (gen !== stripGeneration) return;
+            drawSlot(entry, img, fr);
+          }).catch(() => {});
+        }
+      }
+    }
+
+    // Core scrubbing interaction (preserves exact IxDL mappings + tracks dragDistancePx & scrubSamples for H4!)
+    function beginDrag(event) {
+      if (!ready || drag || event.button !== 0 || !event.isPrimary) return;
+      if (appMode === 'study' && event.pointerType !== 'mouse') {
+        $('studyStatus').textContent = lang === 'zh'
+          ? '⚠️ 偵測到非滑鼠操作！請改用實體滑鼠按住進度條拖曳（本實驗不支援觸控板／觸屏）。'
+          : '⚠️ Non-mouse input detected. Please use a physical mouse to drag the bar.';
+        return;
+      }
+      if (appMode === 'study' && !study.start()) return;
+      event.preventDefault();
+      video.pause(); committedVideo.pause();
+      const rect = $('seekAxis').getBoundingClientRect(), fineRect = $('fineZone').getBoundingClientRect();
+      const initialT = clamp((event.clientX - rect.left) / rect.width, 0, 1) * duration;
+      log.begin({ participantId: sessionMeta ? sessionMeta.participantId : 'FREE', condition, mediaTitle: sample.title, selectedTimeSec: selected });
+      mode = 'coarse';
+      drag = {
+        id: event.pointerId, width: rect.width, fineTop: fineRect.top,
+        anchorX: event.clientX, anchorTime: initialT,
+        lastX: event.clientX, lastY: event.clientY,
+        dragDistancePx: 0,
+        scrubSamples: [initialT]
+      };
+      selectTime(initialT);
+      $('seekAxis').setPointerCapture(event.pointerId);
+      positionSmallPreview(event.clientX);
+      renderState(); renderStrip();
+    }
+
+    function moveDrag(event) {
+      if (!drag || event.pointerId !== drag.id) return;
+      event.preventDefault();
+      const dx = event.clientX - drag.lastX, dy = event.clientY - drag.lastY;
+      drag.dragDistancePx += Math.hypot(dx, dy);
+      drag.lastX = event.clientX; drag.lastY = event.clientY;
+      positionSmallPreview(event.clientX);
+
+      const nextMode = condition === 'baseline' ? 'coarse'
+        : mode === 'coarse' && event.clientY >= drag.fineTop + 4 ? 'fine'
+        : mode === 'fine' && event.clientY < drag.fineTop - 8 ? 'coarse'
+        : mode;
+
+      if (nextMode !== mode) {
+        const prev = mode;
+        mode = nextMode;
+        drag.anchorX = event.clientX;
+        drag.anchorTime = selected;
+        if (isFine()) fineWindow = localRange(selected);
+        log.switchMode({ from: prev, to: mode });
+        renderState(); renderStrip();
+        return;
+      }
+
+      const range = isFine() ? fineWindow : { start: 0, end: duration };
+      const nextT = clamp(drag.anchorTime + (event.clientX - drag.anchorX) * (range.end - range.start) / drag.width, range.start, range.end);
+      drag.scrubSamples.push(nextT);
+      selectTime(nextT);
+    }
+
+    function buildTrialPayload(rawRow, dragSnapshot) {
+      return {
+        selectedTimeSec: selected,
+        previewPending: previewPending(),
+        modeSwitchCount: rawRow ? rawRow.mode_switch_count : 0,
+        fineEntryCount: rawRow ? rawRow.fine_entry_count : 0,
+        dragDistancePx: dragSnapshot ? dragSnapshot.dragDistancePx : 0,
+        scrubSamples: dragSnapshot ? dragSnapshot.scrubSamples : [selected],
+        screenWidth: window.screen.width,
+        screenHeight: window.screen.height,
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight
+      };
+    }
+
+    function endInteraction(reason, event) {
+      if (!drag || (event && event.pointerId != null && event.pointerId !== drag.id)) return;
+      const pointerId = drag.id;
+      const snap = drag;
+      drag = null; mode = 'idle'; fineWindow = localRange(selected);
+      const rawRow = reason === 'release'
+        ? log.finish({ selectedTimeSec: selected, actualFrameTimeSec: actual, previewPending: previewPending(), reason })
+        : log.cancel({ selectedTimeSec: selected, actualFrameTimeSec: actual, previewPending: previewPending(), reason });
+      if ($('seekAxis').hasPointerCapture(pointerId)) $('seekAxis').releasePointerCapture(pointerId);
+      if (condition === 'baseline' && reason === 'release') queueCommit(selected);
+
+      if (appMode === 'study') {
+        clearTrialTimers();
+        if (reason === 'release') {
+          study.finish(buildTrialPayload(rawRow, snap));
+          saveBackup();
+          showSavedThenAdvance(lang === 'zh' ? '已儲存' : 'Saved', lang === 'zh' ? '正在前往下一題…' : 'Moving to the next scene…', 700);
+        } else if (reason === 'timeout') {
+          study.timeout(buildTrialPayload(rawRow, snap));
+          saveBackup();
+          showSavedThenAdvance(lang === 'zh' ? '時間到 — 已儲存' : 'Time up — Saved', lang === 'zh' ? '已達 1 分鐘上限，前往下一題…' : '1 minute limit reached. Moving on…', 1000);
+        } else if (reason !== 'exit') {
+          study.cancel(reason, buildTrialPayload(rawRow, snap));
+          saveBackup();
+          showCancelledPrompt(reason);
+        }
+      }
+      renderState(); renderStrip(); flushSeek();
+    }
+
+    $('seekAxis').addEventListener('pointerdown', beginDrag);
+    $('seekAxis').addEventListener('pointermove', moveDrag);
+    $('seekAxis').addEventListener('pointerup', e => endInteraction('release', e));
+    $('seekAxis').addEventListener('pointercancel', e => endInteraction('pointercancel', e));
+    $('seekAxis').addEventListener('lostpointercapture', e => endInteraction('lostpointercapture', e));
+
+    function handleInterruption(reason) {
+      if (drag) { endInteraction(reason); return; }
+      if (appMode === 'study' && ['cue_loading', 'cue', 'start_loading', 'armed', 'active'].includes(study.state().phase)) {
+        clearTrialTimers();
+        if (frameWaitCancel) frameWaitCancel();
+        study.cancel(reason, buildTrialPayload(null, null));
+        saveBackup();
+        showCancelledPrompt(reason);
+      }
+    }
+    // Never cancel on window.blur or window.resize (OS popups, overlays, dual monitors, and F11 cause false pauses).
+    // Only cancel & requeue when the participant genuinely leaves the page (tab switch / browser minimized).
+    window.addEventListener('resize', () => {
+      renderStrip(true);
+      positionSmallPreview();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) handleInterruption('tab_hidden');
+    });
+
+    // Play/pause in free play
+    $('playButton').addEventListener('click', () => {
+      if (appMode !== 'free' || !ready || drag) return;
+      const m = condition === 'baseline' ? committedVideo : video;
+      if (m.paused) m.play().catch(() => {}); else m.pause();
+      renderState();
+    });
+    $('exportFreeBtn').addEventListener('click', () => {
+      if (log.rows().length) downloadFile(log.toCSV(), 'SM2291_free_play.csv', 'text/csv;charset=utf-8');
+    });
+
+    // ================= WIZARD FLOW (SETUP -> CONSENT -> PRE-Q -> STUDY -> POST-Q -> DEBRIEF) =================
+    $('beginWizardBtn').addEventListener('click', () => {
+      const pid = $('setupPid').value.trim() || 'P01';
+      const ordSel = $('setupOrder').value;
+      const ord = window.SM2291Study.resolveOrder(pid, ordSel === 'auto' ? null : Number(ordSel));
+      const preset = $('setupPreset').value;
+      sessionMeta = {
+        participantId: pid,
+        orderNo: ord.orderNo,
+        order: ord,
+        preset,
+        startedAtISO: new Date().toISOString(),
+        screenWidth: window.screen.width,
+        screenHeight: window.screen.height,
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+        userAgent: navigator.userAgent,
+        consent: { agreed: false, nickname: '' },
+        preQ: {},
+        postQ: {}
+      };
+      $('consentPid').value = pid;
+      $('consentNickname').value = '';
+      $('consentCheck').checked = false;
+      $('consentNextBtn').disabled = true;
+      showScreen('screenConsent');
+    });
+
+    $('consentBackBtn').addEventListener('click', () => showScreen('screenSetup'));
+    $('consentCheck').addEventListener('change', () => { $('consentNextBtn').disabled = !$('consentCheck').checked; });
+    $('consentNextBtn').addEventListener('click', () => {
+      sessionMeta.consent = { agreed: true, agreedAtISO: new Date().toISOString(), nickname: $('consentNickname').value.trim() };
+      document.querySelectorAll('#screenPreQ input[type="radio"]').forEach(r => { r.checked = false; });
+      $('preQNextBtn').disabled = true;
+      showScreen('screenPreQ');
+    });
+
+    function checkPreQValid() {
+      const names = ['pre_age', 'pre_scrub_freq', 'pre_video_edit', 'pre_seen_film'];
+      $('preQNextBtn').disabled = !names.every(n => document.querySelector(`input[name="${n}"]:checked`));
+    }
+    $('screenPreQ').addEventListener('change', checkPreQValid);
+    $('preQNextBtn').addEventListener('click', () => {
+      sessionMeta.preQ = {
+        age: document.querySelector('input[name="pre_age"]:checked').value,
+        scrub_frequency: document.querySelector('input[name="pre_scrub_freq"]:checked').value,
+        video_editing: document.querySelector('input[name="pre_video_edit"]:checked').value,
+        seen_film: document.querySelector('input[name="pre_seen_film"]:checked').value
+      };
+      // Configure & begin trial engine session (cueDurationMs = 0: persistent reference picture below player, zero 5s wait)
+      study.clearRows();
+      const presetMap = {
+        rec14:   { trialsPerBlock: 3, practicePerHalf: 1, blockRestSec: 0,  midBreakSec: 0,   cueDurationMs: 0 },
+        light10: { trialsPerBlock: 2, practicePerHalf: 1, blockRestSec: 0,  midBreakSec: 0,   cueDurationMs: 0 },
+        rec16:   { trialsPerBlock: 3, practicePerHalf: 2, blockRestSec: 0,  midBreakSec: 30,  cueDurationMs: 0 },
+        full:    { trialsPerBlock: 6, practicePerHalf: 4, blockRestSec: 10, midBreakSec: 120, cueDurationMs: 0 },
+        smoke:   { trialsPerBlock: 1, practicePerHalf: 1, blockRestSec: 0,  midBreakSec: 3,   cueDurationMs: 0 }
+      };
+      const presetCfg = presetMap[sessionMeta.preset] || presetMap.rec14;
+      sessionMeta.presetCfg = presetCfg;
+      study.beginSession(Object.assign({
+        participantId: sessionMeta.participantId,
+        orderNo: sessionMeta.orderNo,
+        timeoutMs: 60000,
+        screenWidth: window.screen.width,
+        screenHeight: window.screen.height,
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight
+      }, presetCfg));
+
+      appMode = 'study';
+      document.body.dataset.appMode = 'study';
+      $('appModeLabel').textContent = `Study · ${sessionMeta.participantId} (Order ${sessionMeta.orderNo})`;
+      $('toggleFreeBtn').hidden = true;
+      $('abortStudyBtn').hidden = false;
+      advanceSession();
+    });
+
+    function clearTrialTimers() {
+      studyEpoch += 1;
+      clearTimeout(cueTimer); cueTimer = null;
+      clearTimeout(timeoutTimer); timeoutTimer = null;
+      clearInterval(timeoutTick); timeoutTick = null;
+      clearTimeout(savedTimer); savedTimer = null;
+      clearInterval(breakTimer); breakTimer = null;
+    }
+
+    function showCurtain(title, detail, btnLabel = null, onClick = null) {
+      $('curtainMessage').textContent = title;
+      $('curtainDetail').textContent = detail || '';
+      const btn = $('curtainActionBtn');
+      if (btnLabel && onClick) {
+        btn.textContent = btnLabel;
+        btn.hidden = false;
+        btn.onclick = onClick;
+      } else {
+        btn.hidden = true;
+        btn.onclick = null;
+      }
+      $('trialCurtain').hidden = false;
+    }
+
+    function showSavedThenAdvance(title, detail, ms) {
+      $('cueImage').hidden = true;
+      $('cueBanner').hidden = true;
+      $('refDock').hidden = true;
+      $('timeoutPill').hidden = true;
+      showCurtain(title, detail);
+      const epoch = studyEpoch;
+      savedTimer = setTimeout(() => {
+        if (epoch !== studyEpoch || appMode !== 'study') return;
+        advanceSession();
+      }, ms);
+    }
+
+    function showCancelledPrompt(reason) {
+      $('cueImage').hidden = true;
+      $('cueBanner').hidden = true;
+      $('refDock').hidden = true;
+      $('timeoutPill').hidden = true;
+      showCurtain(
+        lang === 'zh' ? '題目已暫停' : 'Trial paused',
+        lang === 'zh'
+          ? `偵測到視窗中斷（${reason}）。本題不計錯，將會自動安排於本組最後重做。`
+          : `Window interrupted (${reason}). This scene is not counted as wrong and will appear again at the end of this block.`,
+        lang === 'zh' ? '繼續下一題 →' : 'Resume Next Scene →',
+        () => advanceSession()
+      );
+    }
+
+    function waitForVideoSeek(targetT, epoch, includeCommitted) {
+      return new Promise((resolve, reject) => {
+        let doneFlag = false, poll = null;
+        const started = performance.now();
+        const clean = () => {
+          clearTimeout(poll);
+          [video, committedVideo].forEach(m => { m.removeEventListener('seeked', chk); m.removeEventListener('loadeddata', chk); });
+          if (frameWaitCancel === cancel) frameWaitCancel = null;
+        };
+        const finish = err => { if (doneFlag) return; doneFlag = true; clean(); err ? reject(err) : resolve(); };
+        const cancel = () => finish(new Error('cancelled'));
+        const ok = m => m.readyState >= 2 && !m.seeking && Math.abs(m.currentTime - targetT) <= 0.08;
+        function chk() {
+          if (doneFlag) return;
+          if (epoch !== studyEpoch || appMode !== 'study') { cancel(); return; }
+          if (ready && ok(video) && (!includeCommitted || ok(committedVideo))) { finish(); return; }
+          if (performance.now() - started > 8000) { finish(); return; } // fallback if browser rounds keyframe
+          poll = setTimeout(chk, 40);
+        }
+        frameWaitCancel = cancel;
+        [video, committedVideo].forEach(m => { m.addEventListener('seeked', chk); m.addEventListener('loadeddata', chk); });
+        chk();
+      });
+    }
+
+    function renderInstructionStep(step) {
+      const zh = lang === 'zh';
+      $('instrHeading').textContent = zh
+        ? `第 ${step.halfIndex} / 2 部分 — ${toolLabel(step.technique)}`
+        : `Part ${step.halfIndex} of 2 — ${toolLabel(step.technique)}`;
+      $('instrGeneralWrap').hidden = step.halfIndex !== 1;
+      $('instrToolLabel').textContent = step.technique === 'two_bar'
+        ? (zh ? '雙層進度條操作說明：' : 'Two-bar tool instructions:')
+        : (zh ? '普通進度條操作說明：' : 'Normal bar instructions:');
+      $('instrToolScript').textContent = step.technique === 'two_bar'
+        ? (zh
+          ? '「按住滑鼠左鍵在上方長條左右拉動，可以快速移動並以每 8 秒一格瀏覽縮圖；手不要放開，直接向下滑進下方細條，下方會展開附近約 1 分鐘範圍並把縮圖切細成每 1 秒一格，方便精準停在目標畫面。如需大範圍移動，按住移回上方長條即可。見到主畫面出現目標場景時鬆開左鍵。」'
+          : '"Hold the mouse on the long bar and move left or right to move quickly (8 s/frame strip). Keep holding and move down to the lower bar: it zooms into about 1 minute with a 1 s/frame strip so you can position slowly and carefully. Move back up to go far again. Let go when the main picture shows the scene."')
+        : (zh
+          ? '「這是普通影片進度條。按住滑鼠左鍵在條上左右拉動，游標上方的小預覽窗與下方每 8 秒一格的縮圖帶會顯示位置。見到目標場景時鬆開左鍵。」'
+          : '"This is a normal video bar. Hold the mouse on the bar and move left or right. The small preview above the bar and the live 8 s/frame strip show where you are. Let go when you find the scene."');
+      const pracCount = (sessionMeta && sessionMeta.presetCfg) ? sessionMeta.presetCfg.practicePerHalf : 2;
+      $('instrPracticeNote').innerHTML = zh
+        ? `正式開始前會有 <strong>${pracCount} 題練習</strong>（不計分），練習期間歡迎隨時發問。`
+        : `You will start with <strong>${pracCount} practice picture(s)</strong> (not counted). You may ask questions during practice.`;
+    }
+
+    function advanceSession() {
+      clearTrialTimers();
+      const step = study.advance();
+      if (!step) {
+        // Finished all trials -> Post-Q!
+        sessionMeta.trialsFinishedAtISO = new Date().toISOString();
+        saveBackup();
+        $('cueImage').hidden = true; $('cueBanner').hidden = true; $('trialCurtain').hidden = true;
+        document.querySelectorAll('#screenPostQ input[type="radio"]').forEach(r => { r.checked = false; });
+        $('postComment').value = '';
+        $('postQSubmitBtn').disabled = true;
+        showScreen('screenPostQ');
+        return;
+      }
+
+      if (step.kind === 'instruction') {
+        currentInstructionStep = step;
+        renderInstructionStep(step);
+        showScreen('screenInstruction');
+        return;
+      }
+
+      if (step.kind === 'rest' || step.kind === 'break') {
+        const isMid = step.kind === 'break';
+        const zh = lang === 'zh';
+        let secs = isMid ? step.breakSec : step.minRestSec;
+        $('breakTitle').textContent = isMid
+          ? (zh ? '中場休息（已完成一半！）' : 'Mid-Session Break (Halfway Done!)')
+          : (zh ? '區塊間短暫休息' : 'Short Rest Between Blocks');
+        $('breakDesc').textContent = isMid
+          ? (zh
+            ? `做得很好！上半場已完成，可稍微放鬆手眼，準備好後按「繼續」即可切換使用${toolLabel(step.nextTechnique)}。`
+            : `Great job completing Part 1. Rest your hand and eyes briefly, then click Continue to try the ${toolLabel(step.nextTechnique)}.`)
+          : (zh ? `可隨時稍作休息，準備好後點擊繼續進入 Block ${step.nextBlockNo}。` : `Rest briefly if you like, then click Continue when ready for Block ${step.nextBlockNo}.`);
+        $('breakClock').textContent = secs > 0 ? fmt(secs) : (zh ? '準備好隨時繼續' : 'Ready');
+        $('breakContinueBtn').textContent = zh ? '繼續 →' : 'Continue →';
+        $('breakSkipBtn').textContent = zh ? '研究者跳過倒數' : 'Experimenter Skip';
+        $('breakContinueBtn').disabled = secs > 0;
+        showScreen('screenBreak');
+        if (secs > 0) {
+          breakTimer = setInterval(() => {
+            secs = Math.max(0, secs - 1);
+            $('breakClock').textContent = fmt(secs);
+            if (secs <= 0) {
+              clearInterval(breakTimer); breakTimer = null;
+              $('breakContinueBtn').disabled = false;
+            }
+          }, 1000);
+        }
+        return;
+      }
+
+      // Trial step
+      runTrial(step);
+    }
+
+    $('instrStartBtn').addEventListener('click', () => advanceSession());
+    $('breakContinueBtn').addEventListener('click', () => advanceSession());
+    $('breakSkipBtn').addEventListener('click', () => { clearInterval(breakTimer); breakTimer = null; advanceSession(); });
+
+    function applyBlobVideoNow() {
+      if (!videoBlobUrl) return;
+      pendingBlobSwap = false;
+      const t = selected;
+      video.src = videoBlobUrl; video.load();
+      committedVideo.src = videoBlobUrl; committedVideo.load();
+      if (Number.isFinite(t) && t > 0) { desired = t; committedDesired = t; }
+    }
+
+    async function runTrial(step) {
+      if (pendingBlobSwap && videoBlobUrl) applyBlobVideoNow();
+      showScreen('screenPlayer');
+      condition = step.uiCondition;
+      mode = 'idle';
+      video.pause(); committedVideo.pause();
+      renderCondition();
+
+      const st = study.state();
+      const perHalf = Math.max(1, Math.round(st.totalTrials / 2));
+      const inHalfNo = step.halfIndex === 2 ? Math.max(1, st.trialNo - perHalf) : st.trialNo;
+      const halfTag = lang === 'zh'
+        ? (step.halfIndex === 2 ? '下半場' : '上半場')
+        : (step.halfIndex === 2 ? 'Part 2' : 'Part 1');
+      $('trialBadge').innerHTML = step.isPractice
+        ? (lang === 'zh' ? '<span class="badge-prac">練習題</span>' : '<span class="badge-prac">PRACTICE</span>')
+        : `<span class="badge-formal">${step.blockLabel}</span>`;
+      $('progressText').textContent = lang === 'zh'
+        ? `${halfTag} · 第 ${inHalfNo} / ${perHalf} 題`
+        : `${halfTag} · Trial ${inHalfNo} of ${perHalf}`;
+      $('timeoutPill').hidden = true;
+      $('cueImage').hidden = true;
+      $('cueBanner').hidden = true;
+      $('refDock').hidden = true;
+      showCurtain(lang === 'zh' ? '正在載入目標與起點…' : 'Preparing trial…', lang === 'zh' ? '尚未開始計時。' : 'Timer has not started.');
+
+      const epoch = studyEpoch;
+      // Load persistent bottom reference thumbnail first, then jump straight to start frame (no 5s forced wait!)
+      await new Promise(resolve => {
+        $('refThumbImg').onload = resolve;
+        $('refThumbImg').onerror = resolve;
+        $('refThumbImg').src = step.cueImage;
+      });
+      if (epoch !== studyEpoch || appMode !== 'study') return;
+      study.cueShown();
+      study.cueHidden();
+      prepareStartFrame(step, epoch);
+    }
+
+    async function prepareStartFrame(step, epoch) {
+      cueImage.hidden = true;
+      $('cueBanner').hidden = true;
+      selectTime(step.startPositionSec);
+      if (condition === 'baseline') queueCommit(step.startPositionSec);
+      try {
+        await waitForVideoSeek(step.startPositionSec, epoch, condition === 'baseline');
+      } catch (_) { return; }
+      if (epoch !== studyEpoch || appMode !== 'study' || !study.arm()) return;
+
+      $('trialCurtain').hidden = true;
+      $('refDock').hidden = false;
+      $('studyStatus').textContent = lang === 'zh'
+        ? '請對照左邊目標畫面，按住上方進度條在淺金區域內搵出同一幕並鬆開左鍵。'
+        : 'Compare with the target frame on the left; hold and drag inside the shaded zone, then release when matched.';
+      $('timeoutPill').textContent = lang === 'zh' ? '剩餘時間：60 秒' : 'Time left: 60s';
+      $('timeoutPill').hidden = false;
+      $('timeoutPill').classList.remove('warn');
+      renderState();
+      renderStrip(true);
+      positionSmallPreview();
+
+      // Start 60s timeout clock
+      timeoutTick = setInterval(() => {
+        if (epoch !== studyEpoch || appMode !== 'study') return;
+        const rem = Math.ceil(study.state().timeoutRemainingMs / 1000);
+        $('timeoutPill').textContent = lang === 'zh' ? `剩餘時間：${rem} 秒` : `Time left: ${rem}s`;
+        $('timeoutPill').classList.toggle('warn', rem <= 10);
+      }, 250);
+
+      timeoutTimer = setTimeout(() => {
+        if (epoch !== studyEpoch || appMode !== 'study') return;
+        if (drag) { endInteraction('timeout'); return; }
+        clearTrialTimers();
+        study.timeout(buildTrialPayload(null, null));
+        saveBackup();
+        showSavedThenAdvance(lang === 'zh' ? '時間到 — 已儲存' : 'Time up — Saved', lang === 'zh' ? '已達 1 分鐘上限，前往下一題…' : '1 minute limit reached. Moving on…', 1000);
+      }, 60000);
+    }
+
+    // Abort study early (still exports partial data!)
+    $('abortStudyBtn').addEventListener('click', () => {
+      if (!confirm('Exit study early and go to export screen? Collected rows will be kept.')) return;
+      clearTrialTimers();
+      if (drag) endInteraction('exit');
+      study.exit('exit');
+      saveBackup();
+      appMode = 'setup';
+      document.body.dataset.appMode = 'setup';
+      $('toggleFreeBtn').hidden = false;
+      renderDebrief();
+      showScreen('screenDebrief');
+    });
+
+    // Post-Q validation & submission
+    function checkPostQValid() {
+      const required = [
+        'post_q1_easy_normal', 'post_q1_easy_two_bar',
+        'post_q2_sure_normal', 'post_q2_sure_two_bar',
+        'post_q3_tired_normal', 'post_q3_tired_two_bar',
+        'post_q4', 'post_q5', 'post_q6'
+      ];
+      $('postQSubmitBtn').disabled = !required.every(n => document.querySelector(`input[name="${n}"]:checked`));
+    }
+    $('screenPostQ').addEventListener('change', checkPostQValid);
+    $('postQSubmitBtn').addEventListener('click', () => {
+      sessionMeta.postQ = {
+        q1_easy_normal: Number(document.querySelector('input[name="post_q1_easy_normal"]:checked').value),
+        q1_easy_two_bar: Number(document.querySelector('input[name="post_q1_easy_two_bar"]:checked').value),
+        q2_sure_normal: Number(document.querySelector('input[name="post_q2_sure_normal"]:checked').value),
+        q2_sure_two_bar: Number(document.querySelector('input[name="post_q2_sure_two_bar"]:checked').value),
+        q3_tired_normal: Number(document.querySelector('input[name="post_q3_tired_normal"]:checked').value),
+        q3_tired_two_bar: Number(document.querySelector('input[name="post_q3_tired_two_bar"]:checked').value),
+        q4_preferred_tool: document.querySelector('input[name="post_q4"]:checked').value,
+        q5_passed_scene: document.querySelector('input[name="post_q5"]:checked').value,
+        q6_hardest_part: document.querySelector('input[name="post_q6"]:checked').value,
+        comment: $('postComment').value.trim()
+      };
+      sessionMeta.completedAtISO = new Date().toISOString();
+      appMode = 'setup';
+      document.body.dataset.appMode = 'setup';
+      $('toggleFreeBtn').hidden = false;
+      $('appModeLabel').textContent = 'Finished';
+      saveBackup();
+      renderDebrief();
+      showScreen('screenDebrief');
+      autoUploadResultIfConfigured();
+    });
+
+    async function autoUploadResultIfConfigured() {
+      const banner = $('uploadStatusBanner');
+      if (!CLOUD_UPLOAD_URL) {
+        banner.hidden = false;
+        banner.className = 'upload-banner';
+        banner.textContent = lang === 'zh'
+          ? '✅ 測試已完成！請點擊下方藍色按鈕「下載完整結果檔」，再將這 1 個 .json 檔案傳回給研究者即可。'
+          : '✅ Study complete! Click the primary button below to download your single .json result file and send it to the researcher.';
+        return;
+      }
+      banner.hidden = false;
+      banner.className = 'upload-banner warn';
+      banner.textContent = lang === 'zh' ? '正在自動上傳匿名結果，請稍候 2 秒…' : 'Uploading anonymous results…';
+      try {
+        const payload = {
+          participant_id: sessionMeta.participantId,
+          order_no: sessionMeta.orderNo,
+          trials_csv: study.toCSV(),
+          questionnaire_csv: questionnaireCSV(),
+          session_json: Object.assign({}, sessionMeta, { trials: study.rows() })
+        };
+        const res = await fetch(CLOUD_UPLOAD_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        banner.className = 'upload-banner';
+        banner.textContent = lang === 'zh'
+          ? '✅ 匿名數據已自動上傳成功，不需要再手動傳檔案！非常感謝你的幫忙。'
+          : '✅ Anonymous results uploaded automatically — no need to send files manually. Thank you!';
+      } catch (err) {
+        banner.className = 'upload-banner warn';
+        banner.textContent = lang === 'zh'
+          ? '⚠️ 自動上傳暫時未能連線，請點擊下方按鈕下載完整結果檔並傳給研究者（數據已安全保存於本機）。'
+          : '⚠️ Automatic upload could not connect. Please click Download Result File below and send it to the researcher.';
+      }
+    }
+
+    function renderDebrief() {
+      $('debriefPid').textContent = sessionMeta.participantId;
+      const rows = study.rows();
+      const formal = rows.filter(r => r.is_practice === 0 && r.cancelled === 0);
+      const prac = rows.filter(r => r.is_practice === 1 && r.cancelled === 0);
+      const canc = rows.filter(r => r.cancelled === 1);
+      const acc = formal.length ? (formal.filter(r => r.accuracy === 1).length / formal.length * 100).toFixed(1) + '%' : '—';
+      const stats = [
+        ['Participant ID / Order', `${sessionMeta.participantId} / Order ${sessionMeta.orderNo}`],
+        ['Formal trials recorded (valid)', `${formal.length}`],
+        ['Practice trials recorded', `${prac.length}`],
+        ['Cancelled & requeued trials', `${canc.length}`],
+        ['Overall formal accuracy', acc],
+        ['Screen / Viewport', `${sessionMeta.screenWidth}×${sessionMeta.screenHeight} / ${sessionMeta.viewportWidth}×${sessionMeta.viewportHeight}`]
+      ];
+      $('summaryBody').innerHTML = stats.map(([k, v]) => `<tr><td>${k}</td><td><strong>${v}</strong></td></tr>`).join('');
+    }
+
+    function questionnaireCSV() {
+      const cols = [
+        'participant_id', 'order_no', 'nickname', 'consent_agreed', 'started_at_iso', 'completed_at_iso',
+        'screen_width', 'screen_height', 'viewport_width', 'viewport_height',
+        'pre_age', 'pre_scrub_freq', 'pre_video_edit', 'pre_seen_film',
+        'q1_easy_normal', 'q1_easy_two_bar', 'q2_sure_normal', 'q2_sure_two_bar',
+        'q3_tired_normal', 'q3_tired_two_bar', 'q4_preferred_tool', 'q5_passed_scene', 'q6_hardest_part', 'comment'
+      ];
+      const row = {
+        participant_id: sessionMeta.participantId,
+        order_no: sessionMeta.orderNo,
+        nickname: sessionMeta.consent.nickname || '',
+        consent_agreed: sessionMeta.consent.agreed ? 1 : 0,
+        started_at_iso: sessionMeta.startedAtISO || '',
+        completed_at_iso: sessionMeta.completedAtISO || '',
+        screen_width: sessionMeta.screenWidth,
+        screen_height: sessionMeta.screenHeight,
+        viewport_width: sessionMeta.viewportWidth,
+        viewport_height: sessionMeta.viewportHeight,
+        pre_age: sessionMeta.preQ.age || '',
+        pre_scrub_freq: sessionMeta.preQ.scrub_frequency || '',
+        pre_video_edit: sessionMeta.preQ.video_editing || '',
+        pre_seen_film: sessionMeta.preQ.seen_film || '',
+        q1_easy_normal: sessionMeta.postQ.q1_easy_normal ?? '',
+        q1_easy_two_bar: sessionMeta.postQ.q1_easy_two_bar ?? '',
+        q2_sure_normal: sessionMeta.postQ.q2_sure_normal ?? '',
+        q2_sure_two_bar: sessionMeta.postQ.q2_sure_two_bar ?? '',
+        q3_tired_normal: sessionMeta.postQ.q3_tired_normal ?? '',
+        q3_tired_two_bar: sessionMeta.postQ.q3_tired_two_bar ?? '',
+        q4_preferred_tool: sessionMeta.postQ.q4_preferred_tool || '',
+        q5_passed_scene: sessionMeta.postQ.q5_passed_scene || '',
+        q6_hardest_part: sessionMeta.postQ.q6_hardest_part || '',
+        comment: sessionMeta.postQ.comment || ''
+      };
+      return window.SM2291Log.toCSV(cols, [row]);
+    }
+
+    function downloadFile(content, filename, mime) {
+      const url = URL.createObjectURL(new Blob([content], { type: mime }));
+      const a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    $('dlTrialCsvBtn').addEventListener('click', () => {
+      downloadFile(study.toCSV(), `${sessionMeta.participantId}_order${sessionMeta.orderNo}_trials.csv`, 'text/csv;charset=utf-8');
+    });
+    $('dlQuestCsvBtn').addEventListener('click', () => {
+      downloadFile(questionnaireCSV(), `${sessionMeta.participantId}_order${sessionMeta.orderNo}_questionnaire.csv`, 'text/csv;charset=utf-8');
+    });
+    $('dlBundleJsonBtn').addEventListener('click', () => {
+      const bundle = Object.assign({}, sessionMeta, { trials: study.rows() });
+      downloadFile(JSON.stringify(bundle, null, 2), `${sessionMeta.participantId}_order${sessionMeta.orderNo}_session.json`, 'application/json;charset=utf-8');
+    });
+    $('newSessionBtn').addEventListener('click', () => {
+      const m = (sessionMeta.participantId || 'P01').match(/^(.*?)(\d+)$/);
+      if (m) $('setupPid').value = m[1] + String(Number(m[2]) + 1).padStart(m[2].length, '0');
+      updateOrderPreview();
+      checkBackup();
+      showScreen('screenSetup');
+    });
+
+    // Non-blocking background RAM preload (jsDelivr global multi-CDN first on GitHub Pages, automatic fallback to origin).
+    // Streaming playback unlocks immediately so participants NEVER wait on Consent; once RAM preload finishes, seamlessly swaps in for 0 ms seeking!
+    async function fetchVideoWithProgress(url, onProgress) {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const total = Number(res.headers.get('Content-Length') || 0);
+      if (res.body && total > 0) {
+        const reader = res.body.getReader();
+        const chunks = [];
+        let received = 0;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          received += value.length;
+          onProgress(received, total);
+        }
+        return new Blob(chunks, { type: 'video/mp4' });
+      }
+      return await res.blob();
+    }
+
+    async function preloadVideoToRAM() {
+      const txt = $('consentPreloadText'), fill = $('consentPreloadFill'), note = $('videoReadyNote');
+      const setProg = (pct, msg) => {
+        if (fill) fill.style.width = pct + '%';
+        if (txt) txt.textContent = msg;
+        if (note && !ready) note.textContent = msg;
+      };
+      const urls = CDN_VIDEO_URL ? [CDN_VIDEO_URL, sample.src] : [sample.src];
+      for (const u of urls) {
+        try {
+          setProg(6, lang === 'zh' ? '背景加速預載影片中（免等待，可直接勾選同意繼續）…' : 'Preloading video in background (no need to wait — you may continue now)…');
+          const blob = await fetchVideoWithProgress(u, (rec, tot) => {
+            const pct = Math.min(99, Math.round(rec / tot * 100));
+            setProg(pct, lang === 'zh'
+              ? `背景加速預載 ${pct}%（${(rec / 1048576).toFixed(1)} / ${(tot / 1048576).toFixed(1)} MB · 免等待可直接開始）`
+              : `Background preload ${pct}% (${(rec / 1048576).toFixed(1)} / ${(tot / 1048576).toFixed(1)} MB · continue anytime)`);
+          });
+          videoBlobUrl = URL.createObjectURL(blob);
+          videoPreloadDone = true;
+          setProg(100, lang === 'zh' ? '✅ 影片已完整預載入本機記憶體（零網絡延遲就緒）' : '✅ Video preloaded into local memory (zero-lag ready)');
+          const safeToSwap = !drag && (appMode !== 'study' || ['idle', 'configured', 'instruction', 'rest', 'break', 'finished'].includes(study.state().phase));
+          if (safeToSwap) applyBlobVideoNow();
+          else pendingBlobSwap = true;
+          return;
+        } catch (_) {}
+      }
+      videoPreloadDone = true;
+      setProg(100, lang === 'zh' ? '已啟用即時串流模式（免等待直接開始）' : 'Instant streaming mode ready');
+    }
+
+    function launchDirectParticipantMode(pid, ordOverride, presetKey) {
+      const ord = window.SM2291Study.resolveOrder(pid, ordOverride);
+      $('setupPid').value = pid;
+      if (['rec14', 'light10', 'rec16', 'full', 'smoke'].includes(presetKey)) $('setupPreset').value = presetKey;
+      sessionMeta = {
+        participantId: pid,
+        orderNo: ord.orderNo,
+        order: ord,
+        preset: $('setupPreset').value,
+        startedAtISO: new Date().toISOString(),
+        screenWidth: window.screen.width,
+        screenHeight: window.screen.height,
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+        userAgent: navigator.userAgent,
+        consent: { agreed: false, nickname: '' },
+        preQ: {},
+        postQ: {}
+      };
+      $('consentPid').value = pid;
+      $('consentNickname').value = '';
+      $('consentCheck').checked = false;
+      $('consentNextBtn').disabled = true;
+      $('consentBackBtn').hidden = true;
+      $('toggleFreeBtn').hidden = true;
+      $('appModeLabel').textContent = `${pid} · Order ${ord.orderNo}`;
+      showScreen('screenConsent');
+    }
+
+    // Boot instant streaming playback immediately (zero waiting on Consent), while preloading into RAM in background
+    if (sample && sample.sheets) sample.sheets.forEach(s => loadSprite(s.src));
+    video.src = INITIAL_VIDEO_URL; video.load();
+    committedVideo.src = INITIAL_VIDEO_URL; committedVideo.load();
+    renderConsentAndFormsLang();
+    if (directPid) {
+      launchDirectParticipantMode(directPid, directOrder, directPreset);
+    } else {
+      showScreen('screenSetup');
+    }
+    preloadVideoToRAM();
+  })();
+  </script>
+</body>
+</html>
